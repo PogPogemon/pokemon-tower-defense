@@ -1,0 +1,253 @@
+package com.pokemontd.data.repository
+
+import android.content.Context
+import androidx.datastore.preferences.DataStore
+import com.pokemontd.data.pokemon.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+import kotlinx.coroutines.tasks.await
+import java.io.InputStreamReader
+
+/**
+ * Offline-first repository that loads all game data from bundled assets.
+ * No network calls - all data is packaged with the APK.
+ */
+class GameDataRepository(private val context: Context) {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+    }
+
+    // ========================================================================
+    // POKEMON SPECIES
+    // ========================================================================
+
+    private var _speciesCache: Map<Int, PokemonSpecies>? = null
+    private var _speciesListCache: List<PokemonSpecies>? = null
+
+    suspend fun getAllSpecies(): List<PokemonSpecies> {
+        if (_speciesListCache != null) return _speciesListCache!!
+        
+        val list = loadJsonArray<PokemonSpecies>("data/pokemon_species.json")
+        _speciesListCache = list
+        _speciesCache = list.associateBy { it.id }
+        return list
+    }
+
+    suspend fun getSpecies(id: Int): PokemonSpecies? {
+        if (_speciesCache != null) return _speciesCache!![id]
+        val list = await getAllSpecies()
+        return _speciesCache!![id]
+    }
+
+    suspend fun getSpeciesByName(name: String): PokemonSpecies? {
+        val list = await getAllSpecies()
+        return list.find { it.name.lowercase() == name.lowercase() }
+    }
+
+    suspend fun getStarterSpecies(): List<PokemonSpecies> {
+        val list = await getAllSpecies()
+        return list.filter { it.isStarter }
+    }
+
+    suspend fun getSpeciesByRarity(rarity: Rarity): List<PokemonSpecies> {
+        val list = await getAllSpecies()
+        return list.filter { it.rarity == rarity }
+    }
+
+    suspend fun getUnlockedSpecies(unlockedIds: Set<Int>): List<PokemonSpecies> {
+        val list = await getAllSpecies()
+        return list.filter { it.id in unlockedIds }
+    }
+
+    // ========================================================================
+    // MOVES
+    // ========================================================================
+
+    private var _movesCache: Map<Int, Move>? = null
+
+    suspend fun getAllMoves(): List<Move> {
+        if (_movesCache != null) return _movesCache!!.values.toList()
+        val list = loadJsonArray<Move>("data/moves.json")
+        _movesCache = list.associateBy { it.id }
+        return list
+    }
+
+    suspend fun getMove(id: Int): Move? {
+        if (_movesCache != null) return _movesCache!![id]
+        val list = await getAllMoves()
+        return _movesCache!![id]
+    }
+
+    suspend fun getMovesByType(type: PokemonType): List<Move> {
+        val list = await getAllMoves()
+        return list.filter { it.type == type }
+    }
+
+    suspend fun getMovesByCategory(category: MoveCategory): List<Move> {
+        val list = await getAllMoves()
+        return list.filter { it.category == category }
+    }
+
+    // ========================================================================
+    // ABILITIES
+    // ========================================================================
+
+    private var _abilitiesCache: Map<Int, Ability>? = null
+
+    suspend fun getAllAbilities(): List<Ability> {
+        if (_abilitiesCache != null) return _abilitiesCache!!.values.toList()
+        val list = loadJsonArray<Ability>("data/abilities.json")
+        _abilitiesCache = list.associateBy { it.id }
+        return list
+    }
+
+    suspend fun getAbility(id: Int): Ability {
+        if (_abilitiesCache != null) return _abilitiesCache!![id] ?: Abilities.NO_ABILITY
+        val list = await getAllAbilities()
+        return _abilitiesCache!![id] ?: Abilities.NO_ABILITY
+    }
+
+    suspend fun getAbility(name: String): Ability {
+        val list = await getAllAbilities()
+        return list.find { it.name == name } ?: Abilities.NO_ABILITY
+    }
+
+    // ========================================================================
+    // TYPE CHART
+    // ========================================================================
+
+    suspend fun getTypeChart(): Map<String, Map<String, Double>> {
+        return loadJsonMap("data/type_chart.json")
+    }
+
+    // ========================================================================
+    // EVOLUTION CHAINS
+    // ========================================================================
+
+    private var _evolutionChainsCache: Map<Int, EvolutionChain>? = null
+
+    suspend fun getAllEvolutionChains(): List<EvolutionChain> {
+        if (_evolutionChainsCache != null) return _evolutionChainsCache!!.values.toList()
+        val list = loadJsonArray<EvolutionChain>("data/evolution_chains.json")
+        _evolutionChainsCache = list.associateBy { it.baseSpeciesId }
+        return list
+    }
+
+    suspend fun getEvolutionChain(baseSpeciesId: Int): EvolutionChain? {
+        if (_evolutionChainsCache != null) return _evolutionChainsCache!![baseSpeciesId]
+        val list = await getAllEvolutionChains()
+        return _evolutionChainsCache!![baseSpeciesId]
+    }
+
+    suspend fun getEvolutionsFrom(speciesId: Int): List<EvolutionLink> {
+        // Find chain containing this species
+        val chains = await getAllEvolutionChains()
+        for (chain in chains) {
+            val links = chain.getEvolutionsFrom(speciesId)
+            if (links.isNotEmpty()) return links
+        }
+        return emptyList()
+    }
+
+    // ========================================================================
+    // LEARNSETS
+    // ========================================================================
+
+    private var _learnsetsCache: Map<Int, Learnset>? = null
+
+    suspend fun getLearnset(speciesId: Int): Learnset? {
+        if (_learnsetsCache != null) return _learnsetsCache!![speciesId]
+        val map = loadJsonMap<Learnset>("data/learnsets.json")
+        _learnsetsCache = map.mapKeys { it.key.toIntOrNull() ?: 0 }
+        return _learnsetsCache!![speciesId]
+    }
+
+    // ========================================================================
+    // CAMPAIGN LEVELS
+    // ========================================================================
+
+    suspend fun getCampaignLevels(): List<MapData> {
+        return loadJsonArray<MapData>("data/campaign_levels.json")
+    }
+
+    suspend fun getLevel(levelId: String): MapData? {
+        val levels = await getCampaignLevels()
+        return levels.find { it.id == levelId }
+    }
+
+    // ========================================================================
+    // SPRITE ATLAS MANIFEST
+    // ========================================================================
+
+    suspend fun getSpriteAtlasManifest(): SpriteAtlasManifest {
+        return loadJson<SpriteAtlasManifest>("assets/sprites/manifest.json")
+    }
+
+    // ========================================================================
+    // HELPERS
+    // ========================================================================
+
+    private suspend fun <T> loadJsonArray(filename: String): List<T> {
+        return withContext(kotlinx.coroutines.Dispatchers.IO) {
+            context.assets.open(filename).use { inputStream ->
+                json.decodeFromJsonElement(InputStreamReader(inputStream)).jsonArray
+                    .map { json.decodeFromJsonElement<T>(it) }
+            }
+        }
+    }
+
+    private suspend fun <T> loadJson(filename: String): T {
+        return withContext(kotlinx.coroutines.Dispatchers.IO) {
+            context.assets.open(filename).use { inputStream ->
+                json.decodeFromJsonElement(InputStreamReader(inputStream)).let { json.decodeFromJsonElement<T>(it) }
+            }
+        }
+    }
+
+    private suspend fun loadJsonMap(filename: String): Map<String, Map<String, Double>> {
+        return withContext(kotlinx.coroutines.Dispatchers.IO) {
+            context.assets.open(filename).use { inputStream ->
+                json.decodeFromJsonElement(InputStreamReader(inputStream)).jsonObject
+                    .mapValues { (_, element) ->
+                        element.jsonObject.mapValues { (_, v) -> v.jsonPrimitive.content.toDouble() }
+                    }
+            }
+        }
+    }
+
+    private suspend fun <T> loadJsonMap(filename: String): Map<String, T> {
+        return withContext(kotlinx.coroutines.Dispatchers.IO) {
+            context.assets.open(filename).use { inputStream ->
+                json.decodeFromJsonElement(InputStreamReader(inputStream)).jsonObject
+                    .mapValues { (_, element) -> json.decodeFromJsonElement<T>(element) }
+            }
+        }
+    }
+}
+
+/**
+ * Sprite atlas manifest loaded from bundled assets.
+ */
+@kotlinx.serialization.Serializable
+data class SpriteAtlasManifest(
+    val version: Int = 1,
+    val spriteSize: Int = 64,
+    val atlases: Map<String, String> = emptyMap(),
+    val sprites: Map<String, SpriteEntry> = emptyMap()
+)
+
+@kotlinx.serialization.Serializable
+data class SpriteEntry(
+    val speciesId: Int,
+    val formName: String = "default",
+    val isShiny: Boolean = false,
+    val atlasName: String,
+    val x: Int,
+    val y: Int,
+    val width: Int,
+    val height: Int
+)
