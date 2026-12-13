@@ -4,8 +4,6 @@
 
     <!-- No INTERNET permission - fully offline -->
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- BILLING permission kept for Play Store IAP (works offline for owned items) -->
-    <uses-permission android:name="com.android.vending.BILLING" />
 
     <application
         android:name=".PokemonTDApplication"

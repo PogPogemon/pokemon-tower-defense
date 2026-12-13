@@ -1,14 +1,18 @@
 package com.pokemontd.data.repository
 
 import android.content.Context
-import androidx.datastore.preferences.DataStore
 import com.pokemontd.data.pokemon.*
 import com.pokemontd.domain.game.MapData
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import java.io.InputStreamReader
 
 /**
@@ -33,7 +37,7 @@ class GameDataRepository(private val context: Context) {
     suspend fun getAllSpecies(): List<PokemonSpecies> {
         if (_speciesListCache != null) return _speciesListCache!!
         
-        val list = loadJsonArray<PokemonSpecies>("data/pokemon_species.json")
+        val list = loadJsonArray(PokemonSpecies.serializer(), "data/pokemon_species.json")
         _speciesListCache = list
         _speciesCache = list.associateBy { it.id }
         return list
@@ -73,7 +77,7 @@ class GameDataRepository(private val context: Context) {
 
     suspend fun getAllMoves(): List<Move> {
         if (_movesCache != null) return _movesCache!!.values.toList()
-        val list = loadJsonArray<Move>("data/moves.json")
+        val list = loadJsonArray(Move.serializer(), "data/moves.json")
         _movesCache = list.associateBy { it.id }
         return list
     }
@@ -102,7 +106,7 @@ class GameDataRepository(private val context: Context) {
 
     suspend fun getAllAbilities(): List<Ability> {
         if (_abilitiesCache != null) return _abilitiesCache!!.values.toList()
-        val list = loadJsonArray<Ability>("data/abilities.json")
+        val list = loadJsonArray(Ability.serializer(), "data/abilities.json")
         _abilitiesCache = list.associateBy { it.id }
         return list
     }
@@ -134,7 +138,7 @@ class GameDataRepository(private val context: Context) {
 
     suspend fun getAllEvolutionChains(): List<EvolutionChain> {
         if (_evolutionChainsCache != null) return _evolutionChainsCache!!.values.toList()
-        val list = loadJsonArray<EvolutionChain>("data/evolution_chains.json")
+        val list = loadJsonArray(EvolutionChain.serializer(), "data/evolution_chains.json")
         _evolutionChainsCache = list.associateBy { it.base }
         return list
     }
@@ -171,8 +175,12 @@ class GameDataRepository(private val context: Context) {
     // CAMPAIGN LEVELS
     // ========================================================================
 
+    private var _campaignLevelsCache: List<MapData>? = null
+
     suspend fun getCampaignLevels(): List<MapData> {
-        return loadJsonArray<MapData>("data/campaign_levels.json")
+        if (_campaignLevelsCache != null) return _campaignLevelsCache!!
+        _campaignLevelsCache = loadJsonArray(MapData.serializer(), "data/campaign_levels.json")
+        return _campaignLevelsCache!!
     }
 
     suspend fun getLevel(levelId: String): MapData? {
@@ -185,26 +193,32 @@ class GameDataRepository(private val context: Context) {
     // ========================================================================
 
     suspend fun getSpriteAtlasManifest(): SpriteAtlasManifest {
-        return loadJson<SpriteAtlasManifest>("sprites/manifest.json")
+        return loadJson(SpriteAtlasManifest.serializer(), "sprites/manifest.json")
     }
 
     // ========================================================================
     // HELPERS
     // ========================================================================
 
-    private suspend fun <T> loadJsonArray(filename: String): List<T> {
+    private suspend inline fun <reified T> loadJsonArray(serializer: kotlinx.serialization.KSerializer<T>, filename: String): List<T> {
         return withContext(Dispatchers.IO) {
             context.assets.open(filename).use { inputStream ->
-                json.decodeFromJsonElement(InputStreamReader(inputStream)).jsonArray
-                    .map { json.decodeFromJsonElement<T>(it) }
+                val reader = InputStreamReader(inputStream)
+                val text = reader.readText()
+                val element = json.parseToJsonElement(text)
+                val array = element.jsonArray!!
+                array.map { json.decodeFromJsonElement(serializer, it) }
             }
         }
     }
 
-    private suspend fun <T> loadJson(filename: String): T {
+    private suspend inline fun <reified T> loadJson(serializer: kotlinx.serialization.KSerializer<T>, filename: String): T {
         return withContext(Dispatchers.IO) {
             context.assets.open(filename).use { inputStream ->
-                json.decodeFromJsonElement(InputStreamReader(inputStream)).let { json.decodeFromJsonElement<T>(it) }
+                val reader = InputStreamReader(inputStream)
+                val text = reader.readText()
+                val element = json.parseToJsonElement(text)
+                json.decodeFromJsonElement(serializer, element)
             }
         }
     }
@@ -212,19 +226,26 @@ class GameDataRepository(private val context: Context) {
     private suspend fun loadJsonMapString(filename: String): Map<String, Map<String, Double>> {
         return withContext(Dispatchers.IO) {
             context.assets.open(filename).use { inputStream ->
-                json.decodeFromJsonElement(InputStreamReader(inputStream)).jsonObject
-                    .mapValues { (_, element) ->
-                        element.jsonObject.mapValues { (_, v) -> v.jsonPrimitive.content.toDouble() }
-                    }
+                val reader = InputStreamReader(inputStream)
+                val text = reader.readText()
+                val element = json.parseToJsonElement(text)
+                val obj = element.jsonObject!!
+                obj.mapValues { (_, element) ->
+                    val innerObj = element.jsonObject!!
+                    innerObj.mapValues { (_, v) -> (v as JsonPrimitive).content.toDouble() }
+                }
             }
         }
     }
 
-    private suspend fun <T> loadJsonMap(filename: String): Map<String, T> {
+    private suspend fun <T> loadJsonMap(serializer: kotlinx.serialization.KSerializer<T>, filename: String): Map<String, T> {
         return withContext(Dispatchers.IO) {
             context.assets.open(filename).use { inputStream ->
-                json.decodeFromJsonElement(InputStreamReader(inputStream)).jsonObject
-                    .mapValues { (_, element) -> json.decodeFromJsonElement<T>(element) }
+                val reader = InputStreamReader(inputStream)
+                val text = reader.readText()
+                val element = json.parseToJsonElement(text)
+                val obj = element.jsonObject!!
+                obj.mapValues { (_, element) -> json.decodeFromJsonElement(serializer, element) }
             }
         }
     }
@@ -232,8 +253,11 @@ class GameDataRepository(private val context: Context) {
     private suspend fun loadJsonMapLearnset(filename: String): Map<String, Learnset> {
         return withContext(Dispatchers.IO) {
             context.assets.open(filename).use { inputStream ->
-                json.decodeFromJsonElement(InputStreamReader(inputStream)).jsonObject
-                    .mapValues { (_, element) -> json.decodeFromJsonElement<Learnset>(element) }
+                val reader = InputStreamReader(inputStream)
+                val text = reader.readText()
+                val element = json.parseToJsonElement(text)
+                val obj = element.jsonObject!!
+                obj.mapValues { (_, element) -> json.decodeFromJsonElement(Learnset.serializer(), element) }
             }
         }
     }

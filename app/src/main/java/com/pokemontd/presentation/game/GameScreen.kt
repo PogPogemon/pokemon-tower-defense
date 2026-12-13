@@ -2,6 +2,7 @@ package com.pokemontd.presentation.game
 
 import android.graphics.Color
 import android.view.MotionEvent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -17,13 +18,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+// import androidx.compose.ui.graphics.clip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,14 +46,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.drawCircle
-import androidx.compose.ui.graphics.drawscope.drawLine
-import androidx.compose.ui.graphics.drawscope.drawRect
-import androidx.compose.ui.graphics.drawscope.drawText
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.DrawStyle
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -51,19 +62,22 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.pokemontd.domain.game.DamageNumber
-import com.pokemontd.domain.game.EnemyState
+import com.pokemontd.domain.game.DmgNum
+import com.pokemontd.domain.game.Enemy
 import com.pokemontd.domain.game.FloatPos
-import com.pokemontd.domain.game.GameSpeed
+import com.pokemontd.domain.game.GameSpd
 import com.pokemontd.domain.game.GridPos
 import com.pokemontd.domain.game.MapData
 import com.pokemontd.domain.game.Particle
-import com.pokemontd.domain.game.ProjectileState
-import com.pokemontd.domain.game.TowerState
+import com.pokemontd.domain.game.Projectile
+import com.pokemontd.domain.game.Tower
 import com.pokemontd.domain.game.TILE_SIZE
+import com.pokemontd.domain.game.UiAction
 import com.pokemontd.ui.theme.PokemonTDTheme
 import kotlin.math.PI
 import kotlin.math.cos
@@ -87,8 +101,8 @@ fun GameScreen(
     val tileSize = TILE_SIZE * cameraZoom
     
     // World bounds
-    val worldWidth = map.width * TILE_SIZE
-    val worldHeight = map.height * TILE_SIZE
+    val worldWidth = map.w * TILE_SIZE
+    val worldHeight = map.h * TILE_SIZE
     
     Box(modifier = Modifier.fillMaxSize()) {
         // Game Canvas
@@ -143,7 +157,7 @@ fun GameScreen(
                 onTowerSelected = { speciesId ->
                     viewModel.onSelectTower(speciesId)
                 },
-                onDismiss = { /* handled by viewModel */ }
+                onDismiss = { viewModel.onDismissTowerMenu() }
             )
         }
         
@@ -151,9 +165,9 @@ fun GameScreen(
         uiState.showUpgradeMenu?.let { towerId ->
             TowerUpgradeMenu(
                 towerId = towerId,
-                onUpgrade = { /* viewModel.onUpgradeTower */ },
-                onSell = { /* viewModel.onSellTower */ },
-                onDismiss = { /* handled by viewModel */ }
+                onUpgrade = { /* handled by tap */ },
+                onSell = { /* handled by tap */ },
+                onDismiss = { viewModel.onDismissUpgradeMenu() }
             )
         }
         
@@ -161,7 +175,7 @@ fun GameScreen(
         if (uiState.isGameOver) {
             GameOverOverlay(
                 isVictory = uiState.isVictory,
-                onRestart = { /* viewModel.startLevel */ },
+                onRestart = { viewModel.onRestart() },
                 onExit = onExit
             )
         }
@@ -199,9 +213,9 @@ fun GameCanvas(
                     onDragStart = { offset ->
                         onDragStart(offset.x, offset.y)
                     },
-                    onDrag = { change ->
-                        val dx = change.positionChange().x
-                        val dy = change.positionChange().y
+                    onDrag = { change, _ ->
+                        val dx = (change.position.x - change.previousPosition.x)
+                        val dy = (change.position.y - change.previousPosition.y)
                         onPan(dx, dy)
                     },
                     onDragEnd = {
@@ -221,41 +235,42 @@ fun GameCanvas(
         val tileSize = TILE_SIZE * cameraZoom
         
         // Translate canvas for camera
-        translate(-cameraOffset.x * cameraZoom, -cameraOffset.y * cameraZoom)
-        scale(cameraZoom, cameraZoom)
-        
-        // Draw grid
-        drawGrid(width, height, tileSize)
-        
-        // Draw path
-        drawPath(gameState.map, tileSize)
-        
-        // Draw buildable tiles highlight
-        drawBuildableTiles(gameState.map, tileSize)
-        
-        // Draw towers
-        gameState.towers.values.forEach { tower ->
-            drawTower(tower, tileSize, gameState)
-        }
-        
-        // Draw enemies
-        gameState.enemies.values.forEach { enemy ->
-            drawEnemy(enemy, tileSize)
-        }
-        
-        // Draw projectiles
-        gameState.projectiles.values.forEach { projectile ->
-            drawProjectile(projectile)
-        }
-        
-        // Draw damage numbers
-        gameState.damageNumbers.forEach { dmg ->
-            drawDamageNumber(dmg)
-        }
-        
-        // Draw particles
-        gameState.particles.forEach { particle ->
-            drawParticle(particle)
+        translate(left = -cameraOffset.x * cameraZoom, top = -cameraOffset.y * cameraZoom) {
+            scale(scaleX = cameraZoom, scaleY = cameraZoom) {
+                // Draw grid
+                drawGrid(width, height, tileSize)
+                
+                // Draw path
+                drawPath(gameState.map, tileSize)
+                
+                // Draw buildable tiles highlight
+                drawBuildableTiles(gameState.map, tileSize)
+                
+                // Draw towers
+                gameState.tw.values.forEach { tower ->
+                    drawTower(tower, tileSize, gameState)
+                }
+                
+                // Draw enemies
+                gameState.en.values.forEach { enemy ->
+                    drawEnemy(enemy, tileSize)
+                }
+                
+                // Draw projectiles
+                gameState.prj.values.forEach { projectile ->
+                    drawProjectile(projectile)
+                }
+                
+                // Draw damage numbers
+                gameState.dmgNums.forEach { dmg ->
+                    drawDamageNumber(dmg)
+                }
+                
+                // Draw particles
+                gameState.parts.forEach { particle ->
+                    drawParticle(particle)
+                }
+            }
         }
     }
 }
@@ -264,37 +279,34 @@ private fun DrawScope.drawGrid(width: Float, height: Float, tileSize: Float) {
     val cols = (width / tileSize).toInt() + 2
     val rows = (height / tileSize).toInt() + 2
     
-    val paint = Paint().apply {
-        color = ComposeColor(0xFF1A2A3A)
-        style = androidx.compose.ui.graphics.Paint.Style.Stroke
-        strokeWidth = 0.5f
-    }
+    val gridColor = ComposeColor(0xFF1A2A3A)
     
     for (x in 0..cols) {
-        drawLine(paint, Offset(x * tileSize, 0f), Offset(x * tileSize, rows * tileSize))
+        drawLine(
+            color = gridColor,
+            start = Offset(x * tileSize, 0f),
+            end = Offset(x * tileSize, rows * tileSize),
+            strokeWidth = 0.5f
+        )
     }
     for (y in 0..rows) {
-        drawLine(paint, Offset(0f, y * tileSize), Offset(cols * tileSize, y * tileSize))
+        drawLine(
+            color = gridColor,
+            start = Offset(0f, y * tileSize),
+            end = Offset(cols * tileSize, y * tileSize),
+            strokeWidth = 0.5f
+        )
     }
 }
 
 private fun DrawScope.drawPath(map: MapData, tileSize: Float) {
-    val pathNodes = map.pathNodes
+    val pathNodes = map.pn
     if (pathNodes.size < 2) return
     
-    val paint = Paint().apply {
-        color = ComposeColor(0xFF3A5A7A)
-        style = androidx.compose.ui.graphics.Paint.Style.Fill
-    }
+    val nodeColor = ComposeColor(0xFF3A5A7A)
+    val pathColor = ComposeColor(0xFF2A4A6A)
     
-    val pathPaint = Paint().apply {
-        color = ComposeColor(0xFF2A4A6A)
-        style = androidx.compose.ui.graphics.Paint.Style.Stroke
-        strokeWidth = tileSize * 0.8f
-        strokeCap = androidx.compose.ui.graphics.Paint.Cap.Round
-    }
-    
-    // Draw path as connected rectangles
+    // Draw path as connected lines
     for (i in 0 until pathNodes.size - 1) {
         val start = pathNodes[i]
         val end = pathNodes[i + 1]
@@ -305,94 +317,101 @@ private fun DrawScope.drawPath(map: MapData, tileSize: Float) {
         val ey = end.y * tileSize
         
         // Draw line between centers
-        drawLine(pathPaint, Offset(sx + tileSize/2, sy + tileSize/2), Offset(ex + tileSize/2, ey + tileSize/2))
+        drawLine(
+            color = pathColor,
+            start = Offset(sx + tileSize/2, sy + tileSize/2),
+            end = Offset(ex + tileSize/2, ey + tileSize/2),
+            strokeWidth = tileSize * 0.8f,
+            cap = StrokeCap.Round
+        )
     }
     
     // Draw nodes
     pathNodes.forEach { node ->
         val cx = node.x * tileSize + tileSize / 2
         val cy = node.y * tileSize + tileSize / 2
-        drawCircle(paint, Offset(cx, cy), tileSize * 0.4f)
+        drawCircle(
+            color = nodeColor,
+            center = Offset(cx, cy),
+            radius = tileSize * 0.4f
+        )
     }
 }
 
 private fun DrawScope.drawBuildableTiles(map: MapData, tileSize: Float) {
     // Subtle highlight for buildable tiles
-    val paint = Paint().apply {
-        color = ComposeColor(0x1AFFFFFF)
-        style = androidx.compose.ui.graphics.Paint.Style.Fill
-    }
+    val paintColor = ComposeColor(0x1AFFFFFF)
     
-    map.buildableTiles.forEach { tile ->
+    map.bt.forEach { tile ->
         val x = tile.x * tileSize
         val y = tile.y * tileSize
-        drawRect(paint, Rect(x + 2, y + 2, x + tileSize - 2, y + tileSize - 2))
+        drawRect(
+            color = paintColor,
+            topLeft = Offset(x + 2, y + 2),
+            size = Size(tileSize - 4, tileSize - 4)
+        )
     }
 }
 
-private fun DrawScope.drawTower(tower: TowerState, tileSize: Float, gameState: com.pokemontd.domain.game.GameState) {
-    val pos = tower.pixelPos
+private fun DrawScope.drawTower(tower: Tower, tileSize: Float, gameState: com.pokemontd.domain.game.GameState) {
+    val pos = tower.pp
     val cx = pos.x
     val cy = pos.y
-    val range = tower.range
+    val range = tower.rng
     
-    // Range indicator (when selected or placing)
-    val rangePaint = Paint().apply {
-        color = ComposeColor(0x22FFFFFF)
-        style = androidx.compose.ui.graphics.Paint.Style.Fill
-    }
-    drawCircle(rangePaint, Offset(cx, cy), range)
+    // Range indicator
+    drawCircle(
+        color = ComposeColor(0x22FFFFFF),
+        center = Offset(cx, cy),
+        radius = range
+    )
     
     // Range outline
-    val rangeOutlinePaint = Paint().apply {
-        color = ComposeColor(0x88FFFFFF)
-        style = androidx.compose.ui.graphics.Paint.Style.Stroke
-        strokeWidth = 1f
-    }
-    drawCircle(rangeOutlinePaint, Offset(cx, cy), range)
+    drawCircle(
+        color = ComposeColor(0x88FFFFFF),
+        center = Offset(cx, cy),
+        radius = range,
+        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f)
+    )
     
     // Tower base
-    val basePaint = Paint().apply {
-        color = ComposeColor(0xFF4A4A6A)
-        style = androidx.compose.ui.graphics.Paint.Style.Fill
-    }
-    drawCircle(basePaint, Offset(cx, cy), tileSize * 0.4f)
+    drawCircle(
+        color = ComposeColor(0xFF4A4A6A),
+        center = Offset(cx, cy),
+        radius = tileSize * 0.4f
+    )
     
     // Tower sprite placeholder (colored circle based on type)
-    val typeColor = getPrimaryTypeColor(tower.instance.currentTypes)
-    val spritePaint = Paint().apply {
-        color = ComposeColor(typeColor)
-        style = androidx.compose.ui.graphics.Paint.Style.Fill
-    }
-    drawCircle(spritePaint, Offset(cx, cy), tileSize * 0.35f)
+    val typeColor = getPrimaryTypeColor(tower.inst.cTypes)
+    drawCircle(
+        color = ComposeColor(typeColor),
+        center = Offset(cx, cy),
+        radius = tileSize * 0.35f
+    )
     
     // Tower border
-    val borderPaint = Paint().apply {
-        color = ComposeColor(0xFFFFFFFF)
-        style = androidx.compose.ui.graphics.Paint.Style.Stroke
-        strokeWidth = 2f
-    }
-    drawCircle(borderPaint, Offset(cx, cy), tileSize * 0.35f)
+    drawCircle(
+        color = ComposeColor(0xFFFFFFFF),
+        center = Offset(cx, cy),
+        radius = tileSize * 0.35f,
+        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f)
+    )
     
     // Level indicator
     drawText(
-        text = "L${tower.instance.level}",
+        text = "L${tower.inst.lvl}",
         x = cx - tileSize * 0.1f,
         y = cy + tileSize * 0.15f,
-        fontSize = 12f,
-        color = ComposeColor(0xFFFFFFFF),
-        style = androidx.compose.ui.text.TextStyle(fontWeight = FontWeight.Bold)
+        style = androidx.compose.ui.text.TextStyle(
+            fontSize = 12.sp,
+            color = ComposeColor(0xFFFFFFFF),
+            fontWeight = FontWeight.Bold
+        )
     )
     
     // Attack cooldown indicator
-    if (tower.attackCooldown > 0) {
-        val cooldownPaint = Paint().apply {
-            color = ComposeColor(0x88FF4444)
-            style = androidx.compose.ui.graphics.Paint.Style.Stroke
-            strokeWidth = 3f
-            strokeCap = androidx.compose.ui.graphics.Paint.Cap.Round
-        }
-        val progress = 1f - tower.attackCooldown / tower.maxCooldown
+    if (tower.cd > 0) {
+        val progress = 1f - tower.cd / tower.maxCd
         val sweep = 360f * progress
         drawArc(
             brush = androidx.compose.ui.graphics.SolidColor(ComposeColor(0x88FF4444)),
@@ -406,41 +425,42 @@ private fun DrawScope.drawTower(tower: TowerState, tileSize: Float, gameState: c
     }
 }
 
-private fun DrawScope.drawEnemy(enemy: EnemyState, tileSize: Float) {
-    val pos = enemy.position
+private fun DrawScope.drawEnemy(enemy: Enemy, tileSize: Float) {
+    val pos = enemy.pos
     val cx = pos.x
     val cy = pos.y
     val size = tileSize * 0.6f
     
-    // Enemy body
-    val typeColor = getPrimaryTypeColor(getEnemyTypes(enemy.speciesId))
-    val bodyPaint = Paint().apply {
-        color = ComposeColor(typeColor)
-        style = androidx.compose.ui.graphics.Paint.Style.Fill
-    }
-    drawCircle(bodyPaint, Offset(cx, cy), size * 0.5f)
+    // Enemy body - use species ID for color since types not available in Enemy model
+    val typeColor = getEnemyTypeColor(enemy.spId)
+    drawCircle(
+        color = ComposeColor(typeColor),
+        center = Offset(cx, cy),
+        radius = size * 0.5f
+    )
     
     // Border
-    val borderPaint = Paint().apply {
-        color = if (enemy.isBoss) ComposeColor(0xFFFFD700) else ComposeColor(0xFFFFFFFF)
-        style = androidx.compose.ui.graphics.Paint.Style.Stroke
-        strokeWidth = if (enemy.isBoss) 3f else 2f
-    }
-    drawCircle(borderPaint, Offset(cx, cy), size * 0.5f)
+    val borderColor = if (enemy.boss) ComposeColor(0xFFFFD700) else ComposeColor(0xFFFFFFFF)
+    drawCircle(
+        color = borderColor,
+        center = Offset(cx, cy),
+        radius = size * 0.5f,
+        style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (enemy.boss) 3f else 2f)
+    )
     
     // HP bar
-    val hpPercent = enemy.hpPercent
+    val hpPercent = enemy.hpPct
     val barWidth = size * 1.2f
     val barHeight = 4f
     val barX = cx - barWidth / 2
     val barY = cy - size * 0.7f
     
     // Background
-    val bgPaint = Paint().apply {
-        color = ComposeColor(0xFF333333)
-        style = androidx.compose.ui.graphics.Paint.Style.Fill
-    }
-    drawRect(bgPaint, Rect(barX, barY, barX + barWidth, barY + barHeight))
+    drawRect(
+        color = ComposeColor(0xFF333333),
+        topLeft = Offset(barX, barY),
+        size = Size(barWidth, barHeight)
+    )
     
     // Foreground
     val hpColor = when {
@@ -448,105 +468,126 @@ private fun DrawScope.drawEnemy(enemy: EnemyState, tileSize: Float) {
         hpPercent > 0.3 -> ComposeColor(0xFFFF9800)
         else -> ComposeColor(0xFFF44336)
     }
-    val fgPaint = Paint().apply {
-        color = hpColor
-        style = androidx.compose.ui.graphics.Paint.Style.Fill
-    }
-    drawRect(fgPaint, Rect(barX, barY, barX + barWidth * hpPercent, barY + barHeight))
+    drawRect(
+        color = hpColor,
+        topLeft = Offset(barX, barY),
+        size = Size(barWidth * hpPercent, barHeight)
+    )
     
     // Boss indicator
-    if (enemy.isBoss) {
+    if (enemy.boss) {
         drawText(
             text = "BOSS",
             x = cx - 20f,
             y = barY - 16f,
-            fontSize = 10f,
-            color = ComposeColor(0xFFFFD700),
-            style = androidx.compose.ui.text.TextStyle(fontWeight = FontWeight.Bold)
+            style = androidx.compose.ui.text.TextStyle(
+                fontSize = 10.sp,
+                color = ComposeColor(0xFFFFD700),
+                fontWeight = FontWeight.Bold
+            )
         )
     }
 }
 
-private fun DrawScope.drawProjectile(projectile: ProjectileState) {
-    val pos = projectile.currentPos
+private fun getEnemyTypeColor(spId: Int): Int {
+    // Simple color mapping based on species ID
+    return when (spId % 18) {
+        0 -> 0xFFA8A878.toInt()  // Normal
+        1 -> 0xFFC03028.toInt()  // Fighting
+        2 -> 0xFFA890F0.toInt()  // Flying
+        3 -> 0xFFA040A0.toInt()  // Poison
+        4 -> 0xFFE0C068.toInt()  // Ground
+        5 -> 0xFFB8A038.toInt()  // Rock
+        6 -> 0xFFA8B820.toInt()  // Bug
+        7 -> 0xFF705898.toInt()  // Ghost
+        8 -> 0xFFB8B8D0.toInt()  // Steel
+        9 -> 0xFFF08030.toInt()  // Fire
+        10 -> 0xFF6890F0.toInt() // Water
+        11 -> 0xFF78C850.toInt() // Grass
+        12 -> 0xFFF8D030.toInt() // Electric
+        13 -> 0xFFF85888.toInt() // Psychic
+        14 -> 0xFF98D8D8.toInt() // Ice
+        15 -> 0xFF7038F8.toInt() // Dragon
+        16 -> 0xFF705848.toInt() // Dark
+        17 -> 0xFFEE99AC.toInt() // Fairy
+        else -> 0xFFFFFFFF.toInt()
+    }
+}
+
+private fun DrawScope.drawProjectile(projectile: Projectile) {
+    val pos = projectile.pos
     val cx = pos.x
     val cy = pos.y
     
-    val color = ComposeColor(projectile.color)
-    val paint = Paint().apply {
-        color = color
-        style = androidx.compose.ui.graphics.Paint.Style.Fill
-    }
+    val color = ComposeColor(projectile.col)
     
-    when (projectile.projectileType) {
+    when (projectile.type) {
         com.pokemontd.domain.game.ProjectileType.BASIC, 
         com.pokemontd.domain.game.ProjectileType.BALL,
         com.pokemontd.domain.game.ProjectileType.BULLET -> {
-            drawCircle(paint, Offset(cx, cy), 6f)
+            drawCircle(color = color, center = Offset(cx, cy), radius = 6f)
         }
         com.pokemontd.domain.game.ProjectileType.BEAM -> {
             // Draw line from start to current
-            val startPaint = Paint().apply {
-                color = color.copy(alpha = 0.5f)
-                style = androidx.compose.ui.graphics.Paint.Style.Stroke
+            drawLine(
+                color = color.copy(alpha = 0.5f),
+                start = Offset(projectile.start.x, projectile.start.y),
+                end = Offset(cx, cy),
                 strokeWidth = 4f
-            }
-            drawLine(startPaint, Offset(projectile.startPos.x, projectile.startPos.y), Offset(cx, cy))
+            )
         }
         com.pokemontd.domain.game.ProjectileType.ARC -> {
-            drawCircle(paint, Offset(cx, cy), 5f)
+            drawCircle(color = color, center = Offset(cx, cy), radius = 5f)
         }
         else -> {
-            drawCircle(paint, Offset(cx, cy), 5f)
+            drawCircle(color = color, center = Offset(cx, cy), radius = 5f)
         }
     }
     
     // Trail effect
-    val trailPaint = Paint().apply {
-        color = color.copy(alpha = 0.3f)
-        style = androidx.compose.ui.graphics.Paint.Style.Fill
-    }
-    drawCircle(trailPaint, Offset(cx, cy), 3f)
+    drawCircle(
+        color = color.copy(alpha = 0.3f),
+        center = Offset(cx, cy),
+        radius = 3f
+    )
 }
 
-private fun DrawScope.drawDamageNumber(dmg: DamageNumber) {
-    val pos = dmg.position
-    val alpha = (1f - dmg.lifetime / dmg.maxLifetime).coerceIn(0f, 1f)
-    val yOffset = -dmg.lifetime * 30f
+private fun DrawScope.drawDamageNumber(dmg: DmgNum) {
+    val pos = dmg.pos
+    val alpha = (1f - dmg.life / dmg.maxL).coerceIn(0f, 1f)
+    val yOffset = -dmg.life * 30f
     
-    val color = when (dmg.effectiveness) {
+    val baseColor = when (dmg.eff) {
         com.pokemontd.data.pokemon.Effectiveness.SUPER_EFFECTIVE_2X,
-        com.pokemontd.data.pokemon.Effectiveness.SUPER_EFFECTIVE_4X -> ComposeColor(0xFFFF4444)
+        com.pokemontd.data.pokemon.Effectiveness.SUPER_EFFECTIVE_4X -> 0xFFFF4444
         com.pokemontd.data.pokemon.Effectiveness.NOT_VERY_EFFECTIVE_2X,
-        com.pokemontd.data.pokemon.Effectiveness.NOT_VERY_EFFECTIVE_4X -> ComposeColor(0xFF888888)
-        com.pokemontd.data.pokemon.Effectiveness.IMMUNE -> ComposeColor(0xFF888888)
-        else -> ComposeColor(0xFFFFFFFF)
-    }.copy(alpha = alpha)
+        com.pokemontd.data.pokemon.Effectiveness.NOT_VERY_EFFECTIVE_4X -> 0xFF888888
+        com.pokemontd.data.pokemon.Effectiveness.IMMUNE -> 0xFF888888
+        else -> 0xFFFFFFFF
+    }
+    val color = ComposeColor(baseColor).copy(alpha = alpha)
     
-    val text = if (dmg.isCritical) "CRIT ${dmg.amount}!" else dmg.amount.toString()
+    val text = if (dmg.crit) "CRIT ${dmg.amt}!" else dmg.amt.toString()
     
     drawText(
         text = text,
         x = pos.x - text.length * 4f,
         y = pos.y + yOffset,
-        fontSize = if (dmg.isCritical) 18f else 14f,
-        color = color,
-        style = androidx.compose.ui.text.TextStyle(fontWeight = FontWeight.Bold)
+        style = androidx.compose.ui.text.TextStyle(
+            fontSize = if (dmg.crit) 18.sp else 14.sp,
+            color = color,
+            fontWeight = FontWeight.Bold
+        )
     )
 }
 
 private fun DrawScope.drawParticle(particle: Particle) {
-    val pos = particle.position
-    val alpha = (1f - particle.lifetime / particle.maxLifetime).coerceIn(0f, 1f)
-    val color = ComposeColor(particle.color).copy(alpha = alpha)
+    val pos = particle.pos
+    val alpha = (1f - particle.life / particle.maxL).coerceIn(0f, 1f)
+    val color = ComposeColor(particle.col).copy(alpha = alpha)
     
-    val paint = Paint().apply {
-        color = color
-        style = androidx.compose.ui.graphics.Paint.Style.Fill
-    }
-    
-    val size = particle.size * alpha
-    drawCircle(paint, Offset(pos.x, pos.y), size)
+    val size = particle.sz * alpha
+    drawCircle(color = color, center = Offset(pos.x, pos.y), radius = size)
 }
 
 private fun getPrimaryTypeColor(types: List<com.pokemontd.data.pokemon.PokemonType>): Int {
@@ -573,11 +614,6 @@ private fun getPrimaryTypeColor(types: List<com.pokemontd.data.pokemon.PokemonTy
     }
 }
 
-private fun getEnemyTypes(speciesId: Int): List<com.pokemontd.data.pokemon.PokemonType> {
-    // Placeholder - would come from repository
-    return listOf(com.pokemontd.data.pokemon.PokemonType.NORMAL)
-}
-
 // ========================================================================
 // UI OVERLAY COMPONENTS
 // ========================================================================
@@ -585,7 +621,7 @@ private fun getEnemyTypes(speciesId: Int): List<com.pokemontd.data.pokemon.Pokem
 @Composable
 fun GameUIOverlay(
     uiState: GameUiState,
-    onSpeedChanged: (GameSpeed) -> Unit,
+    onSpeedChanged: (GameSpd) -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onNextWave: () -> Unit,
@@ -623,8 +659,8 @@ fun TopBar(
     totalWaves: Int,
     currency: Int,
     lives: Int,
-    speed: GameSpeed,
-    onSpeedChanged: (GameSpeed) -> Unit,
+    speed: GameSpd,
+    onSpeedChanged: (GameSpd) -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onNextWave: () -> Unit,
@@ -647,8 +683,8 @@ fun TopBar(
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     // Currency
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.foundation.layout.Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.AttachMoney,
+                        Icon(
+                            imageVector = Icons.Filled.AttachMoney,
                             contentDescription = "Currency"
                         )
                         Text(
@@ -660,8 +696,8 @@ fun TopBar(
                     
                     // Lives
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.foundation.layout.Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Favorite,
+                        Icon(
+                            imageVector = Icons.Filled.Favorite,
                             contentDescription = "Lives",
                             tint = androidx.compose.material3.MaterialTheme.colorScheme.tertiary
                         )
@@ -674,25 +710,25 @@ fun TopBar(
                     
                     // Speed control
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        IconButton(onClick = { onSpeedChanged(GameSpeed.NORMAL) }) {
+                        IconButton(onClick = { onSpeedChanged(GameSpd.NORMAL) }) {
                             Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.Speed,
+                                imageVector = Icons.Filled.Speed,
                                 contentDescription = "1x",
-                                tint = if (speed == GameSpeed.NORMAL) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (speed == GameSpd.NORMAL) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = { onSpeedChanged(GameSpeed.FAST) }) {
+                        IconButton(onClick = { onSpeedChanged(GameSpd.FAST) }) {
                             Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.Forward10,
+                                imageVector = Icons.Filled.Forward10,
                                 contentDescription = "2x",
-                                tint = if (speed == GameSpeed.FAST) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (speed == GameSpd.FAST) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = { onSpeedChanged(GameSpeed.FASTEST) }) {
+                        IconButton(onClick = { onSpeedChanged(GameSpd.FASTEST) }) {
                             Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.FastForward,
+                                imageVector = Icons.Filled.FastForward,
                                 contentDescription = "3x",
-                                tint = if (speed == GameSpeed.FASTEST) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (speed == GameSpd.FASTEST) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -702,7 +738,7 @@ fun TopBar(
         actions = {
             IconButton(onClick = onExit) {
                 Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Default.Close,
+                    imageVector = Icons.Filled.Close,
                     contentDescription = "Exit"
                 )
             }
@@ -722,7 +758,7 @@ fun BottomBar(
         modifier = Modifier
             .fillMaxWidth()
             .padding(16.dp),
-        elevation = 8.dp,
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         colors = androidx.compose.material3.CardDefaults.cardColors(
             containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
         )
@@ -737,9 +773,9 @@ fun BottomBar(
                 style = androidx.compose.material3.MaterialTheme.typography.titleMedium
             )
             
-            // Quick tower slots (would be populated from unlocked towers)
+            // Quick tower slots
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(25, 4, 7, 1, 133).forEach { speciesId -> // Pikachu, Charmander, Squirtle, Bulbasaur, Eevee
+                listOf(25, 4, 7, 1, 133).forEach { speciesId ->
                     TowerQuickSlot(
                         speciesId = speciesId,
                         isSelected = selectedTower == speciesId,
@@ -757,59 +793,59 @@ fun TowerQuickSlot(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val color = getSpeciesColor(speciesId)
+    val colorInt = getSpeciesColor(speciesId)
+    val color = ComposeColor(colorInt)
+    val surfaceColor = if (isSelected) color.copy(alpha = 0.3f) else color.copy(alpha = 0.1f)
+    val borderColor = if (isSelected) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.outline
+    val borderWidth = if (isSelected) 3.dp else 1.dp
+    val backgroundColor = color.copy(alpha = 0.8f)
     
     androidx.compose.material3.Surface(
         modifier = Modifier
             .size(56.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                color = if (isSelected) color.copy(alpha = 0.3f) else color.copy(alpha = 0.1f),
-                shape = RoundedCornerShape(12.dp)
-            )
-            .border(if (isSelected) 3.dp else 1.dp, if (isSelected) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+            .background(surfaceColor, RoundedCornerShape(12.dp))
+            .border(borderWidth, borderColor, RoundedCornerShape(12.dp))
             .pointerInput(Unit) {
                 androidx.compose.foundation.gestures.detectTapGestures(onTap = onClick)
             }
     ) {
         // Placeholder for sprite
-        androidx.compose.foundation.Box(
+        androidx.compose.foundation.layout.Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(color.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
+                .background(backgroundColor, RoundedCornerShape(12.dp))
         ) {
             Text(
                 text = "#$speciesId",
                 style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                textAlign = androidx.compose.ui.text.TextAlign.Center
+                textAlign = TextAlign.Center
             )
         }
     }
 }
 
 private fun getSpeciesColor(speciesId: Int): Int {
-    // Simplified - would map to actual type color
     return when (speciesId % 18) {
-        0 -> 0xFFA8A878 // Normal
-        1 -> 0xFFC03028 // Fighting
-        2 -> 0xFFA890F0 // Flying
-        3 -> 0xFFA040A0 // Poison
-        4 -> 0xFFE0C068 // Ground
-        5 -> 0xFFB8A038 // Rock
-        6 -> 0xFFA8B820 // Bug
-        7 -> 0xFF705898 // Ghost
-        8 -> 0xFFB8B8D0 // Steel
-        9 -> 0xFFF08030 // Fire
-        10 -> 0xFF6890F0 // Water
-        11 -> 0xFF78C850 // Grass
-        12 -> 0xFFF8D030 // Electric
-        13 -> 0xFFF85888 // Psychic
-        14 -> 0xFF98D8D8 // Ice
-        15 -> 0xFF7038F8 // Dragon
-        16 -> 0xFF705848 // Dark
-        17 -> 0xFFEE99AC // Fairy
-        else -> 0xFFFFFFFF
+        0 -> 0xFFA8A878.toInt()
+        1 -> 0xFFC03028.toInt()
+        2 -> 0xFFA890F0.toInt()
+        3 -> 0xFFA040A0.toInt()
+        4 -> 0xFFE0C068.toInt()
+        5 -> 0xFFB8A038.toInt()
+        6 -> 0xFFA8B820.toInt()
+        7 -> 0xFF705898.toInt()
+        8 -> 0xFFB8B8D0.toInt()
+        9 -> 0xFFF08030.toInt()
+        10 -> 0xFF6890F0.toInt()
+        11 -> 0xFF78C850.toInt()
+        12 -> 0xFFF8D030.toInt()
+        13 -> 0xFFF85888.toInt()
+        14 -> 0xFF98D8D8.toInt()
+        15 -> 0xFF7038F8.toInt()
+        16 -> 0xFF705848.toInt()
+        17 -> 0xFFEE99AC.toInt()
+        else -> 0xFFFFFFFF.toInt()
     }
 }
 
@@ -822,7 +858,7 @@ fun TowerPlacementMenu(
         modifier = Modifier
             .fillMaxWidth()
             .padding(16.dp),
-        elevation = 16.dp
+        elevation = CardDefaults.cardElevation(defaultElevation = 16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -859,7 +895,7 @@ fun TowerUpgradeMenu(
         modifier = Modifier
             .fillMaxWidth()
             .padding(16.dp),
-        elevation = 16.dp
+        elevation = CardDefaults.cardElevation(defaultElevation = 16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -886,18 +922,18 @@ fun GameOverOverlay(
     onRestart: () -> Unit,
     onExit: () -> Unit
 ) {
-    Box(
+    androidx.compose.foundation.layout.Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
         // Dim background
-        androidx.compose.foundation.Box(
+        androidx.compose.foundation.layout.Box(
             modifier = Modifier.fillMaxSize().background(ComposeColor(0xCC000000))
         )
         
         Card(
             modifier = Modifier.padding(32.dp).width(300.dp),
-            elevation = 24.dp
+            elevation = CardDefaults.cardElevation(defaultElevation = 24.dp)
         ) {
             Column(
                 modifier = Modifier.padding(32.dp),
@@ -915,19 +951,6 @@ fun GameOverOverlay(
                     color = textColor
                 )
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(24.dp))
-                
-                // Button(
-                //     onClick = onRestart,
-                //     modifier = Modifier.fillMaxWidth(),
-                //     content = { Text(if (isVictory) "Next Level" : "Retry") }
-                // )
-                // androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(12.dp))
-                // 
-                // OutlinedButton(
-                //     onClick = onExit,
-                //     modifier = Modifier.fillMaxWidth(),
-                //     content = { Text("Main Menu") }
-                // )
             }
         }
     }

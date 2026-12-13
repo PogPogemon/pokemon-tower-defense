@@ -21,17 +21,42 @@ gradle wrapper
 # 4. Build core module
 ./gradlew :core:build
 
-# 5. Run PokeAPI sync (generates JSON data)
+# 5. Run PokeAPI sync (generates JSON data to app/src/main/assets/data/)
 ./gradlew :sync:run
 
-# 6. Generate sprite atlases
+# 6. Generate sprite atlases (optional, for sprite rendering)
 python tools/sprite_atlas.py --generations 1-3
 
-# 7. Build Android APK
-./gradlew :app:assembleRelease
+# 7. Build Android debug APK
+./gradlew :app:assembleDebug
 
-# 8. Install on device
-adb install app/build/outputs/apk/release/app-release.apk
+# 8. Install on device/emulator
+adb install app/build/outputs/apk/debug/app-debug.apk
+
+# 9. Run on device/emulator
+adb shell am start -n com.pokemontd.towerdefense/.MainActivity
+```
+
+## Running on Emulator
+```powershell
+# Create and start an emulator (if not already running)
+# In Android Studio: Device Manager -> Create Device -> API 34 (Android 14)
+# Or via command line:
+emulator -avd <avd_name>
+
+# Then install and run:
+adb install app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.pokemontd.towerdefense/.MainActivity
+```
+
+## Project Structure
+```
+pokemon-td/
+├── core/          # Shared Kotlin/JVM - game logic, data models, battle engine
+├── sync/          # PokeAPI → JSON data generator (Ktor + kotlinx.serialization)
+├── app/           # Android app (Compose + Hilt + DataStore)
+├── tools/         # Python sprite atlas generator
+└── build files    # Gradle (Kotlin DSL)
 ```
 
 ## Project Structure
@@ -83,10 +108,10 @@ app/
 
 ```bash
 # Run tests
-./gradlew :core:jvmTest
+./gradlew :core:test
 
 # Clean build
-./gradlew clean :core:build :app:assembleRelease
+./gradlew clean :core:build :app:assembleDebug
 
 # Check dependencies
 ./gradlew :app:dependencies

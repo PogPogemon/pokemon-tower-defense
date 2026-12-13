@@ -2,16 +2,20 @@ package com.pokemontd.presentation.map
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pokemontd.data.repository.GameDataRepository
 import com.pokemontd.data.repository.LocalDataStore
+import com.pokemontd.domain.game.MapData
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
 @HiltViewModel
 class CampaignViewModel @Inject constructor(
-    private val localDataStore: LocalDataStore
+    private val localDataStore: LocalDataStore,
+    private val gameDataRepository: GameDataRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CampaignUiState())
@@ -19,6 +23,7 @@ class CampaignViewModel @Inject constructor(
 
     init {
         loadProgress()
+        loadLevels()
     }
 
     private fun loadProgress() {
@@ -30,6 +35,13 @@ class CampaignViewModel @Inject constructor(
                 totalStars = progress.totalStars,
                 unlockedTowers = progress.unlockedTowers
             ) }
+        }
+    }
+
+    private fun loadLevels() {
+        viewModelScope.launch {
+            val levels = gameDataRepository.getCampaignLevels()
+            _uiState.update { it.copy(levels = levels) }
         }
     }
 
@@ -61,5 +73,6 @@ data class CampaignUiState(
     val unlockedTowers: Set<Int> = emptySet(),
     val levelStars: Map<String, Int> = emptyMap(),
     val selectedLevel: String? = null,
-    val showLevelPreview: Boolean = false
+    val showLevelPreview: Boolean = false,
+    val levels: List<MapData> = emptyList()
 )

@@ -1609,7 +1609,16 @@ class PokeApiSync(
                         SpawnGroup(spId = 16, lvl = 3, cnt = 5, intv = 2.0f), // Pidgey
                         SpawnGroup(spId = 19, lvl = 3, cnt = 3, intv = 2.5f)  // Rattata
                     ))
-                )
+                ),
+                x = 0.1f, y = 0.5f,
+                connections = listOf("level_2"),
+                requires = emptyList(),
+                stars = 0,
+                rewardCurrency = 100,
+                unlockTower = 25,
+                description = "Your journey begins...",
+                startCurrency = 500,
+                startLives = 20
             ),
             MapData(
                 id = "level_2",
@@ -1632,7 +1641,16 @@ class PokeApiSync(
                         SpawnGroup(spId = 10, lvl = 5, cnt = 6, intv = 1.5f),
                         SpawnGroup(spId = 13, lvl = 5, cnt = 6, intv = 1.5f)
                     ))
-                )
+                ),
+                x = 0.2f, y = 0.3f,
+                connections = listOf("level_3"),
+                requires = listOf("level_1"),
+                stars = 0,
+                rewardCurrency = 150,
+                unlockTower = 10,
+                description = "Bug types ahead!",
+                startCurrency = 500,
+                startLives = 20
             ),
             MapData(
                 id = "level_3",
@@ -1658,7 +1676,16 @@ class PokeApiSync(
                     Wave(3, listOf(
                         SpawnGroup(spId = 95, lvl = 8, cnt = 1, intv = 0f, boss = true) // Brock's Onix
                     ))
-                )
+                ),
+                x = 0.3f, y = 0.5f,
+                connections = listOf("level_4"),
+                requires = listOf("level_2"),
+                stars = 0,
+                rewardCurrency = 200,
+                unlockTower = 16,
+                description = "Rock solid defense needed.",
+                startCurrency = 500,
+                startLives = 20
             ),
             MapData(
                 id = "level_4",
@@ -1685,7 +1712,16 @@ class PokeApiSync(
                     Wave(3, listOf(
                         SpawnGroup(spId = 42, lvl = 8, cnt = 4, intv = 2.0f) // Golbat
                     ))
-                )
+                ),
+                x = 0.4f, y = 0.3f,
+                connections = listOf("level_5"),
+                requires = listOf("level_3"),
+                stars = 0,
+                rewardCurrency = 250,
+                unlockTower = 35,
+                description = "Flying and Fairy types.",
+                startCurrency = 500,
+                startLives = 20
             ),
             MapData(
                 id = "level_5",
@@ -1709,7 +1745,16 @@ class PokeApiSync(
                     Wave(3, listOf(
                         SpawnGroup(spId = 121, lvl = 10, cnt = 1, intv = 0f, boss = true) // Misty's Starmie
                     ))
-                )
+                ),
+                x = 0.5f, y = 0.5f,
+                connections = listOf("level_6"),
+                requires = listOf("level_4"),
+                stars = 0,
+                rewardCurrency = 300,
+                unlockTower = 54,
+                description = "Water waves incoming.",
+                startCurrency = 500,
+                startLives = 20
             ),
             MapData(
                 id = "level_6",
@@ -1736,7 +1781,16 @@ class PokeApiSync(
                     Wave(3, listOf(
                         SpawnGroup(spId = 26, lvl = 12, cnt = 1, intv = 0f, boss = true) // Lt. Surge's Raichu
                     ))
-                )
+                ),
+                x = 0.6f, y = 0.4f,
+                connections = listOf("level_7"),
+                requires = listOf("level_5"),
+                stars = 0,
+                rewardCurrency = 350,
+                unlockTower = 25,
+                description = "Electric shocks!",
+                startCurrency = 500,
+                startLives = 20
             ),
             MapData(
                 id = "level_7",
@@ -1763,7 +1817,16 @@ class PokeApiSync(
                     Wave(3, listOf(
                         SpawnGroup(spId = 94, lvl = 11, cnt = 3, intv = 2.0f) // Gengar
                     ))
-                )
+                ),
+                x = 0.7f, y = 0.5f,
+                connections = listOf("level_8"),
+                requires = listOf("level_6"),
+                stars = 0,
+                rewardCurrency = 400,
+                unlockTower = 92,
+                description = "Ghostly encounters.",
+                startCurrency = 500,
+                startLives = 20
             ),
             MapData(
                 id = "level_8",
@@ -1790,7 +1853,16 @@ class PokeApiSync(
                     Wave(3, listOf(
                         SpawnGroup(spId = 71, lvl = 13, cnt = 1, intv = 0f, boss = true) // Erika's Victreebel
                     ))
-                )
+                ),
+                x = 0.8f, y = 0.3f,
+                connections = listOf("level_9"),
+                requires = listOf("level_7"),
+                stars = 0,
+                rewardCurrency = 450,
+                unlockTower = 43,
+                description = "Grass maze.",
+                startCurrency = 500,
+                startLives = 20
             ),
             MapData(
                 id = "level_9",
@@ -1814,7 +1886,16 @@ class PokeApiSync(
                     Wave(3, listOf(
                         SpawnGroup(spId = 34, lvl = 14, cnt = 1, intv = 0f, boss = true) // Koga's Nidoking
                     ))
-                )
+                ),
+                x = 0.9f, y = 0.5f,
+                connections = listOf("level_10"),
+                requires = listOf("level_8"),
+                stars = 0,
+                rewardCurrency = 500,
+                unlockTower = 29,
+                description = "Poison and Ground.",
+                startCurrency = 500,
+                startLives = 20
             ),
             MapData(
                 id = "level_10",
@@ -1841,7 +1922,16 @@ class PokeApiSync(
                     Wave(3, listOf(
                         SpawnGroup(spId = 65, lvl = 15, cnt = 1, intv = 0f, boss = true) // Sabrina's Alakazam
                     ))
-                )
+                ),
+                x = 0.8f, y = 0.7f,
+                connections = listOf("level_11"),
+                requires = listOf("level_9"),
+                stars = 0,
+                rewardCurrency = 550,
+                unlockTower = 63,
+                description = "Psychic split paths.",
+                startCurrency = 500,
+                startLives = 20
             ),
             MapData(
                 id = "level_11",
@@ -1868,7 +1958,16 @@ class PokeApiSync(
                     Wave(3, listOf(
                         SpawnGroup(spId = 59, lvl = 16, cnt = 1, intv = 0f, boss = true) // Blaine's Arcanine
                     ))
-                )
+                ),
+                x = 0.7f, y = 0.7f,
+                connections = listOf("level_12"),
+                requires = listOf("level_10"),
+                stars = 0,
+                rewardCurrency = 600,
+                unlockTower = 37,
+                description = "Fire and revival.",
+                startCurrency = 500,
+                startLives = 20
             ),
             MapData(
                 id = "level_12",
@@ -1895,7 +1994,16 @@ class PokeApiSync(
                     Wave(3, listOf(
                         SpawnGroup(spId = 112, lvl = 17, cnt = 1, intv = 0f, boss = true) // Giovanni's Rhydon
                     ))
-                )
+                ),
+                x = 0.6f, y = 0.7f,
+                connections = listOf("level_13"),
+                requires = listOf("level_11"),
+                stars = 0,
+                rewardCurrency = 650,
+                unlockTower = 111,
+                description = "Ground shake.",
+                startCurrency = 500,
+                startLives = 20
             ),
             MapData(
                 id = "level_13",
@@ -1919,7 +2027,16 @@ class PokeApiSync(
                     Wave(3, listOf(
                         SpawnGroup(spId = 131, lvl = 18, cnt = 1, intv = 0f, boss = true) // Lorelei's Lapras
                     ))
-                )
+                ),
+                x = 0.5f, y = 0.7f,
+                connections = listOf("level_14"),
+                requires = listOf("level_12"),
+                stars = 0,
+                rewardCurrency = 700,
+                unlockTower = 131,
+                description = "All types challenge.",
+                startCurrency = 500,
+                startLives = 20
             ),
             MapData(
                 id = "level_14",
@@ -1947,7 +2064,16 @@ class PokeApiSync(
                         SpawnGroup(spId = 106, lvl = 19, cnt = 1, intv = 0f, boss = true), // Bruno's Hitmonlee
                         SpawnGroup(spId = 107, lvl = 19, cnt = 1, intv = 5.0f, boss = true)  // Bruno's Hitmonchan
                     ))
-                )
+                ),
+                x = 0.4f, y = 0.7f,
+                connections = listOf("level_15"),
+                requires = listOf("level_13"),
+                stars = 0,
+                rewardCurrency = 800,
+                unlockTower = 106,
+                description = "Three mini-bosses.",
+                startCurrency = 500,
+                startLives = 20
             ),
             MapData(
                 id = "level_15",
@@ -1971,7 +2097,16 @@ class PokeApiSync(
                     Wave(3, listOf(
                         SpawnGroup(spId = 150, lvl = 22, cnt = 1, intv = 0f, boss = true) // Champion's Mewtwo
                     ))
-                )
+                ),
+                x = 0.3f, y = 0.5f,
+                connections = emptyList(),
+                requires = listOf("level_14"),
+                stars = 0,
+                rewardCurrency = 1000,
+                unlockTower = 150,
+                description = "Final showdown!",
+                startCurrency = 500,
+                startLives = 20
             )
         )
     }

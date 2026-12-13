@@ -6,23 +6,19 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
-import androidx.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.pokemontd.presentation.game.GameScreen
+import com.pokemontd.presentation.game.GameViewModel
 import com.pokemontd.presentation.map.CampaignMapScreen
-import com.pokemontd.presentation.shop.ShopScreen
 import com.pokemontd.ui.theme.PokemonTDTheme
 import dagger.hilt.android.AndroidEntryPoint
-import androidx.navigation.compose.currentBackStackEntryAsState
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-
-    private val campaignViewModel: com.pokemontd.presentation.map.CampaignViewModel by hiltViewModel()
-    private val gameViewModel: com.pokemontd.presentation.game.GameViewModel by hiltViewModel()
-    private val shopViewModel: com.pokemontd.presentation.shop.ShopViewModel by hiltViewModel()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,24 +33,21 @@ class MainActivity : ComponentActivity() {
                     NavHost(navController, "campaign") {
                         composable("campaign") {
                             CampaignMapScreen(
-                                viewModel = campaignViewModel,
+                                viewModel = hiltViewModel(),
                                 onLevelSelected = { levelId ->
-                                    val gameViewModel: com.pokemontd.presentation.game.GameViewModel = hiltViewModel()
-                                    gameViewModel.startLevel(levelId)
-                                    navController.navigate("game")
+                                    navController.navigate("game/$levelId")
                                 }
                             )
                         }
-                        composable("game") {
+                        composable(
+                            route = "game/{levelId}",
+                            arguments = listOf(androidx.navigation.navArgument("levelId") { type = NavType.StringType })
+                        ) { backStackEntry ->
+                            val levelId = backStackEntry.arguments?.getString("levelId") ?: ""
                             GameScreen(
-                                viewModel = gameViewModel,
+                                viewModel = hiltViewModel<GameViewModel>()
+                                    .also { it.startLevel(levelId) },
                                 onExit = { navController.navigateUp() }
-                            )
-                        }
-                        composable("shop") {
-                            ShopScreen(
-                                viewModel = hiltViewModel(),
-                                onClose = { navController.navigateUp() }
                             )
                         }
                     }

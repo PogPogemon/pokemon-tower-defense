@@ -1,11 +1,13 @@
 package com.pokemontd.data.repository
 
 import android.content.Context
-import androidx.datastore.preferences.DataStore
-import androidx.datastore.preferences.Preferences
-import androidx.datastore.preferences.edit
-import androidx.datastore.preferences.preferencesKey
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -14,10 +16,10 @@ import kotlinx.serialization.json.Json
 class LocalDataStore(private val dataStore: DataStore<Preferences>) {
 
     companion object {
-        private val CAMPAIGN_PROGRESS_KEY = preferencesKey<String>("campaign_progress")
-        private val OWNED_COSMETICS_KEY = preferencesKey<String>("owned_cosmetics")
-        private val SETTINGS_KEY = preferencesKey<String>("settings")
-        private val PLAYER_STATS_KEY = preferencesKey<String>("player_stats")
+        private val CAMPAIGN_PROGRESS_KEY = stringPreferencesKey("campaign_progress")
+        private val OWNED_COSMETICS_KEY = stringPreferencesKey("owned_cosmetics")
+        private val SETTINGS_KEY = stringPreferencesKey("settings")
+        private val PLAYER_STATS_KEY = stringPreferencesKey("player_stats")
     }
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -27,8 +29,8 @@ class LocalDataStore(private val dataStore: DataStore<Preferences>) {
         val data = dataStore.data
             .catch { _ -> emit(emptyPreferences()) }
             .map { it[CAMPAIGN_PROGRESS_KEY] ?: "" }
-            .firstOrNull() ?: ""
-        
+            .first()
+
         return if (data.isNotBlank()) {
             try {
                 json.decodeFromString<CampaignProgress>(data)
@@ -67,8 +69,8 @@ class LocalDataStore(private val dataStore: DataStore<Preferences>) {
         val data = dataStore.data
             .catch { _ -> emit(emptyPreferences()) }
             .map { it[OWNED_COSMETICS_KEY] ?: "" }
-            .firstOrNull() ?: ""
-        
+            .first()
+
         return if (data.isNotBlank()) {
             try {
                 json.decodeFromString<Set<String>>(data)
@@ -99,8 +101,8 @@ class LocalDataStore(private val dataStore: DataStore<Preferences>) {
         val data = dataStore.data
             .catch { _ -> emit(emptyPreferences()) }
             .map { it[SETTINGS_KEY] ?: "" }
-            .firstOrNull() ?: ""
-        
+            .first()
+
         return if (data.isNotBlank()) {
             try {
                 json.decodeFromString<GameSettings>(data)
@@ -123,8 +125,8 @@ class LocalDataStore(private val dataStore: DataStore<Preferences>) {
         val data = dataStore.data
             .catch { _ -> emit(emptyPreferences()) }
             .map { it[PLAYER_STATS_KEY] ?: "" }
-            .firstOrNull() ?: ""
-        
+            .first()
+
         return if (data.isNotBlank()) {
             try {
                 json.decodeFromString<PlayerStats>(data)

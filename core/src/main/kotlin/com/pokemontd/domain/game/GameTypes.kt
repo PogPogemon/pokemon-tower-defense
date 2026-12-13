@@ -97,7 +97,17 @@ data class MapData(
     val sp: List<GridPos> = emptyList(), val gp: List<GridPos> = emptyList(),
     val pn: List<GridPos> = emptyList(), val bt: List<GridPos> = emptyList(),
     val ter: Map<GridPos, TerrainType> = emptyMap(), val bg: String = "",
-    val waves: List<Wave> = emptyList()
+    val waves: List<Wave> = emptyList(),
+    // Campaign map fields
+    val x: Float = 0f, val y: Float = 0f,
+    val connections: List<String> = emptyList(),
+    val requires: List<String> = emptyList(),
+    val stars: Int = 0,
+    val rewardCurrency: Int = 0,
+    val unlockTower: Int? = null,
+    val description: String = "",
+    val startCurrency: Int = 500,
+    val startLives: Int = 20
 )
 
 enum class TerrainType(val n: String, val msm: Float = 1f, val db: Float = 1f, val tb: PokemonType? = null) {

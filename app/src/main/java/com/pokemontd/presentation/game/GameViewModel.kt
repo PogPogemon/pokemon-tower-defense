@@ -10,15 +10,10 @@ import com.pokemontd.domain.game.GameState
 import com.pokemontd.domain.game.InputState
 import com.pokemontd.domain.game.MapData
 import com.pokemontd.domain.game.UiAction
-import com.pokemontd.domain.game.Wave
-import com.pokemontd.domain.game.SpawnGroup
-import com.pokemontd.domain.game.Formation
-import com.pokemontd.domain.game.GridPos
-import com.pokemontd.domain.game.TowerSize
-import com.pokemontd.domain.game.TowerRole
 import com.pokemontd.domain.game.GameSpd
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,7 +21,6 @@ import javax.inject.Inject
 
 @HiltViewModel
 class GameViewModel @Inject constructor(
-    private val gameLoop: GameLoop,
     private val gameDataRepository: GameDataRepository,
 ) : ViewModel() {
 
@@ -34,20 +28,18 @@ class GameViewModel @Inject constructor(
     val uiState = _uiState.asStateFlow()
 
     private var currentMap: MapData? = null
-
-    init {
-        observeGameLoop()
-    }
+    private var gameLoop: GameLoop? = null
 
     private fun observeGameLoop() {
         viewModelScope.launch {
-            gameLoop.stateFlow.collect { state ->
+            val loop = gameLoop ?: return@launch
+            loop.stateFlow.collect { state ->
                 _uiState.update { it.copy(
                     gameState = state,
                     isGameOver = state.over,
                     isVictory = state.win,
                     currentWave = state.cw,
-                    totalWaves = currentMap?.waves.size ?: 0,
+                    totalWaves = currentMap?.waves?.size ?: 0,
                     currency = state.pl.cur,
                     lives = state.pl.lives,
                     speed = state.spd
@@ -60,100 +52,119 @@ class GameViewModel @Inject constructor(
         viewModelScope.launch {
             currentMap = gameDataRepository.getLevel(levelId)
             currentMap?.let { map ->
+                // Load game data
+                val species = gameDataRepository.getAllSpecies()
+                val moves = gameDataRepository.getAllMoves()
+                val gameData = GameEngine.GameData(
+                    species = species.associateBy { it.id },
+                    moves = moves.associateBy { it.id }
+                )
+
                 val initialState = GameState(
                     map = map,
                     pl = com.pokemontd.domain.game.Player(cur = 500, lives = 20),
                     spd = GameSpd.NORMAL
                 )
-                gameLoop.setState(initialState)
-                gameLoop.start()
+                val loop = GameLoop(initialState, gameData)
+                gameLoop = loop
+                observeGameLoop()
+                loop.start()
             }
         }
     }
 
     fun onTap(worldX: Float, worldY: Float) {
+        val loop = gameLoop ?: return
+        val action = when {
+            _uiState.value.showTowerMenu -> UiAction.PLACE
+            _uiState.value.showUpgradeMenu != null -> UiAction.UPGRADE
+            else -> UiAction.PLACE
+        }
         val input = InputState(
             tap = com.pokemontd.domain.game.FloatPos(worldX, worldY),
-            ua = UiAction.PLACE
+            ua = action
         )
-        gameLoop.setInput(input)
+        loop.setInput(input)
     }
 
     fun onDragStart(worldX: Float, worldY: Float) {
+        val loop = gameLoop ?: return
         val input = InputState(
             ds = com.pokemontd.domain.game.FloatPos(worldX, worldY),
             dc = com.pokemontd.domain.game.FloatPos(worldX, worldY),
             drag = true
         )
-        gameLoop.setInput(input)
+        loop.setInput(input)
     }
 
     fun onDragMove(worldX: Float, worldY: Float) {
+        val loop = gameLoop ?: return
         val input = InputState(
             dc = com.pokemontd.domain.game.FloatPos(worldX, worldY),
             dd = com.pokemontd.domain.game.FloatPos(0f, 0f),
             drag = true
         )
-        gameLoop.setInput(input)
+        loop.setInput(input)
     }
 
     fun onDragEnd() {
-        gameLoop.setInput(InputState())
+        gameLoop?.setInput(InputState())
     }
 
     fun onSpeedChanged(speed: GameSpd) {
-        gameLoop.setSpeed(speed)
+        gameLoop?.setSpeed(speed)
         _uiState.update { it.copy(speed = speed) }
     }
 
     fun onPause() {
-        gameLoop.pause()
+        gameLoop?.pause()
     }
 
     fun onResume() {
-        gameLoop.resume()
+        gameLoop?.resume()
     }
 
     fun onNextWave() {
-        gameLoop.setInput(InputState(ua = UiAction.NEXT))
+        gameLoop?.setInput(InputState(ua = UiAction.NEXT))
     }
 
     fun onSelectTower(speciesId: Int) {
-        _uiState.update { it.copy(selectedTowerSpeciesId = speciesId) }
+        _uiState.update { it.copy(selectedTowerSpeciesId = speciesId, showTowerMenu = true) }
     }
 
     fun onUpgradeTower(worldX: Float, worldY: Float) {
+        val loop = gameLoop ?: return
         val input = InputState(
             tap = com.pokemontd.domain.game.FloatPos(worldX, worldY),
             ua = UiAction.UPGRADE
         )
-        gameLoop.setInput(input)
+        loop.setInput(input)
     }
 
     fun onSellTower(worldX: Float, worldY: Float) {
+        val loop = gameLoop ?: return
         val input = InputState(
             tap = com.pokemontd.domain.game.FloatPos(worldX, worldY),
             ua = UiAction.SELL
         )
-        gameLoop.setInput(input)
+        loop.setInput(input)
+    }
+
+    fun onDismissTowerMenu() {
+        _uiState.update { it.copy(showTowerMenu = false, selectedTowerSpeciesId = null) }
+    }
+
+    fun onDismissUpgradeMenu() {
+        _uiState.update { it.copy(showUpgradeMenu = null) }
     }
 
     fun onRestart() {
-        gameLoop.setInput(InputState(ua = UiAction.RESTART))
-    }
-
-    private fun loadMap(levelId: String): MapData? {
-        // Load from campaign levels JSON via repository
-        return try {
-            gameDataRepository.getLevel(levelId)
-        } catch (e: Exception) {
-            Log.e("GameViewModel", "Failed to load map $levelId", e)
-            null
-        }
+        val loop = gameLoop ?: return
+        loop.setInput(InputState(ua = UiAction.RESTART))
     }
 
     override fun onCleared() {
-        gameLoop.stop()
+        gameLoop?.stop()
         super.onCleared()
     }
 }

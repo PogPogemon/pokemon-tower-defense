@@ -39,23 +39,10 @@ android {
         }
     }
 
-    signingConfigs {
-        create("release") {
-            val keystoreFile = file("../keystore/release.keystore")
-            if (keystoreFile.exists()) {
-                storeFile = keystoreFile
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
-            }
-        }
-    }
-
     buildTypes {
         release {
-            isMinifyEnabled = true
+            isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
         }
         debug {
             isDebuggable = true
@@ -89,7 +76,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.8.2")
 
     // Compose BOM
-    val composeBom = platform("androidx.compose:compose-bom:2024.08.00")
+    val composeBom = platform("androidx.compose:compose-bom:2024.02.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -105,10 +92,7 @@ dependencies {
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
 
     // DataStore (Preferences) - local persistence only
-    implementation("androidx.datastore:datastore-preferences:1.0.0")
-
-    // Play Billing - works offline for owned purchases
-    implementation("com.android.billingclient:billing:6.2.1")
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
 
     // Coil for image loading (local assets only)
     implementation("io.coil-kt:coil-compose:2.5.0")
