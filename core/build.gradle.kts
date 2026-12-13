@@ -1,6 +1,6 @@
 plugins {
-    kotlin("jvm") version "1.9.20"
-    kotlin("plugin.serialization") version "1.9.20"
+    kotlin("jvm")
+    kotlin("plugin.serialization")
 }
 
 group = "com.pokemontd"
@@ -17,8 +17,8 @@ java {
 }
 
 dependencies {
-    implementation(kotlin("stdlib-jdk8"))
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
+    api(kotlin("stdlib-jdk8"))
+    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
 
     testImplementation(kotlin("test"))
@@ -29,13 +29,11 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile> {
     kotlinOptions {
         jvmTarget = "17"
         freeCompilerArgs += listOf(
-            "-Xopt-in=kotlin.RequiresOptIn",
-            "-Xopt-in=kotlinx.serialization.Transient"
+            "-Xopt-in=kotlin.RequiresOptIn"
         )
     }
 }
 
-tasks.register<org.gradle.api.tasks.testing.Test>("jvmTest") {
+tasks.withType<org.gradle.api.tasks.testing.Test> {
     useJUnitPlatform()
-    classpath = sourceSets["test"].runtimeClasspath
 }

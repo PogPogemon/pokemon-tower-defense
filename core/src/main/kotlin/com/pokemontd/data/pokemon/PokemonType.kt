@@ -3,7 +3,7 @@ package com.pokemontd.data.pokemon
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class PokemonType(val id: Int, override val name: String, val iconName: String) {
+enum class PokemonType(val id: Int, val displayName: String, val iconName: String) {
     NORMAL(1, "Normal", "type_normal"),
     FIGHTING(2, "Fighting", "type_fighting"),
     FLYING(3, "Flying", "type_flying"),
@@ -25,7 +25,7 @@ enum class PokemonType(val id: Int, override val name: String, val iconName: Str
 
     companion object {
         private val byId = values().associateBy { it.id }
-        private val byName = values().associateBy { it.name.lowercase() }
+        private val byName = values().associateBy { it.displayName.lowercase() }
         fun fromId(id: Int): PokemonType? = byId[id]
         fun fromName(name: String): PokemonType? = byName[name.lowercase()]
         val all: List<PokemonType> = values().toList()

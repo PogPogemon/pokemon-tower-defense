@@ -2,6 +2,7 @@ package com.pokemontd.sync
 
 import com.pokemontd.data.pokemon.*
 import com.pokemontd.domain.game.*
+import com.pokemontd.data.pokemon.ProjectileType as DataProjectileType
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.cio.*
@@ -9,15 +10,19 @@ import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.logging.*
 import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.serialization.*
 import kotlinx.serialization.json.*
 import java.io.File
 import java.time.Duration
-import java.util.concurrent.ConcurrentHashMap
+
+@OptIn(ExperimentalCoroutinesApi::class)
 
 // ============================================================================
 // POKEAPI RESPONSE MODELS
@@ -61,9 +66,7 @@ data class PokeApiPokemonSpecies(
     val habitat: PokeApiNamedResource?,
     val generation: PokeApiNamedResource,
     val names: List<PokeApiName>,
-    val pal_park_encounters: List<Any>,
     val flavor_text_entries: List<PokeApiFlavorText>,
-    val form_descriptions: List<Any>,
     val genera: List<PokeApiGenus>,
     val varieties: List<PokeApiVariety>
 )
@@ -110,17 +113,13 @@ data class PokeApiPokemon(
     val order: Int,
     val abilities: List<PokeApiAbilitySlot>,
     val forms: List<PokeApiNamedResource>,
-    val game_indices: List<Any>,
-    val held_items: List<Any>,
     val location_area_encounters: String,
     val moves: List<PokeApiMoveLearnsetEntry>,
     val species: PokeApiNamedResource,
     val sprites: PokeApiSprites,
     val cries: PokeApiCries?,
     val stats: List<PokeApiStat>,
-    val types: List<PokeApiTypeSlot>,
-    val past_types: List<Any>,
-    val past_abilities: List<Any>
+    val types: List<PokeApiTypeSlot>
 )
 
 @Serializable
@@ -215,12 +214,10 @@ data class PokeApiMove(
     val type: PokeApiNamedResource,
     val target: PokeApiNamedResource,
     val effect_entries: List<PokeApiEffect>,
-    val effect_changes: List<Any>,
     val flavor_text_entries: List<PokeApiFlavorText>,
     val generation: PokeApiNamedResource,
     val meta: PokeApiMoveMeta?,
     val names: List<PokeApiName>,
-    val past_values: List<Any>,
     val stat_changes: List<PokeApiStatChange>,
     val super_contest_effect: PokeApiNamedResource?,
     val contest_type: PokeApiNamedResource?,
@@ -265,7 +262,6 @@ data class PokeApiAbility(
     val generation: PokeApiNamedResource,
     val names: List<PokeApiName>,
     val effect_entries: List<PokeApiEffect>,
-    val effect_changes: List<Any>,
     val flavor_text_entries: List<PokeApiFlavorText>,
     val pokemon: List<PokeApiAbilityPokemon>
 )
@@ -282,10 +278,8 @@ data class PokeApiType(
     val id: Int,
     val name: String,
     val damage_relations: PokeApiDamageRelations,
-    val past_damage_relations: List<Any>,
-    val game_indices: List<Any>,
     val generation: PokeApiNamedResource,
-    val move_damage_class: PokeApiNamedResource,
+    val move_damage_class: PokeApiNamedResource?,
     val names: List<PokeApiName>,
     val pokemon: List<PokeApiTypePokemon>
 )
@@ -348,8 +342,6 @@ data class PokeApiGrowthRate(
     val id: Int,
     val name: String,
     val formula: String,
-    val descriptions: List<Any>,
-    val levels: List<Any>,
     val pokemon_species: List<PokeApiNamedResource>
 )
 
@@ -358,8 +350,8 @@ data class PokeApiGrowthRate(
 // ============================================================================
 
 class CacheManager(private val cacheDir: File) {
-    private val memoryCache = ConcurrentHashMap<String, String>()
-    private val timestamps = ConcurrentHashMap<String, Long>()
+    private val memoryCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val timestamps = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val maxAgeMs = Duration.ofDays(7).toMillis()
     
     init {
@@ -428,7 +420,6 @@ class RateLimiter(private val maxRequestsPerMinute: Int = 100) {
                 if (waitTime > 0) {
                     delay(waitTime)
                 }
-                // Recursively call after delay
                 acquire()
                 return@withLock
             }
@@ -470,7 +461,6 @@ class PokeApiClient(
             return try {
                 Json { ignoreUnknownKeys = true }.decodeFromString(serializer, cached)
             } catch (e: Exception) {
-                // Cache corrupted, fetch fresh
                 cache.remove(cacheKey)
                 getFresh(endpoint, serializer, cacheKey)
             }
@@ -483,14 +473,14 @@ class PokeApiClient(
         rateLimiter.acquire()
         
         val url = "$baseUrl$endpoint"
-        val response = client.get<String>(url)
+        val response: HttpResponse = client.get(url)
         
-        val statusCode = response.status?.value ?: 0
-        if (statusCode != 200) {
-            throw RuntimeException("HTTP $statusCode for $url: ${response.body}")
+        val statusCode = response.status.value
+        if (statusCode != HttpStatusCode.OK.value) {
+            throw RuntimeException("HTTP $statusCode for $url: ${response.bodyAsText()}")
         }
         
-        val body = response.body()
+        val body = response.bodyAsText()
         cache.put(cacheKey, body)
         return Json { ignoreUnknownKeys = true }.decodeFromString(serializer, body)
     }
@@ -525,38 +515,38 @@ object TypeMapper {
 object GrowthRateMapper {
     private val map = mapOf(
         "fast" to GrowthRate.FAST,
-        "medium-fast" to GrowthRate.MEDIUM_FAST,
-        "medium-slow" to GrowthRate.MEDIUM_SLOW,
+        "medium-fast" to GrowthRate.MED_FAST,
+        "medium-slow" to GrowthRate.MED_SLOW,
         "slow" to GrowthRate.SLOW,
         "erratic" to GrowthRate.ERRATIC,
-        "fluctuating" to GrowthRate.FLUCTUATING
+        "fluctuating" to GrowthRate.FLUCT
     )
     
     fun fromPokeApiName(name: String): GrowthRate {
-        return map[name.lowercase()] ?: GrowthRate.MEDIUM_FAST
+        return map[name.lowercase()] ?: GrowthRate.MED_FAST
     }
 }
 
 object EggGroupMapper {
-    private val map = EggGroup.values().associateBy { it.name.lowercase().replace("_", "-") }
+    private val map = EggGroup.values().associateBy { it.n.lowercase().replace("_", "-") }
     
     fun fromPokeApiName(name: String): EggGroup {
-        return map[name.lowercase()] ?: EggGroup.NO_EGGS
+        return map[name.lowercase()] ?: EggGroup.NONE
     }
 }
 
 object GenderRatioMapper {
     fun fromPokeApiGenderRate(rate: Int): GenderRatio {
         return when (rate) {
-            -1 -> GenderRatio.GENDERLESS
-            0 -> GenderRatio.MALE_ONLY
-            255 -> GenderRatio.FEMALE_ONLY
-            31 -> GenderRatio.RATIO_1_7
-            63 -> GenderRatio.RATIO_1_3
-            127 -> GenderRatio.RATIO_1_1
-            191 -> GenderRatio.RATIO_3_1
-            223 -> GenderRatio.RATIO_7_1
-            else -> GenderRatio.RATIO_1_1
+            -1 -> GenderRatio.NONE
+            0 -> GenderRatio.MALE
+            255 -> GenderRatio.FEMALE
+            31 -> GenderRatio.R1_7
+            63 -> GenderRatio.R1_3
+            127 -> GenderRatio.R1_1
+            191 -> GenderRatio.R3_1
+            223 -> GenderRatio.R7_1
+            else -> GenderRatio.R1_1
         }
     }
 }
@@ -634,21 +624,18 @@ object TdCalculator {
             Rarity.LEGENDARY -> 800
             Rarity.MYTHICAL -> 1500
         }
-        // Adjust by BST
         val bstFactor = (baseStats.total / 100.0).coerceIn(0.5, 2.0)
         return (baseCost * bstFactor).toInt()
     }
     
     fun calculateTowerRange(types: List<PokemonType>, baseStats: BaseStats): Float {
-        // Base range on Speed and type
-        val speedFactor = (baseStats.speed / 100.0).coerceIn(0.5, 2.0)
+        val speedFactor = (baseStats.speed / 100.0f).coerceIn(0.5f, 2.0f)
         val typeBonus = if (types.contains(PokemonType.FLYING) || types.contains(PokemonType.PSYCHIC) || types.contains(PokemonType.FAIRY)) 0.5f else 0f
         return (3.0f * speedFactor + typeBonus).coerceIn(2.0f, 6.0f)
     }
     
     fun calculateAttackSpeed(baseStats: BaseStats): Float {
-        // Base attack speed on Speed stat
-        val speedFactor = (baseStats.speed / 100.0).coerceIn(0.5, 2.5)
+        val speedFactor = (baseStats.speed / 100.0f).coerceIn(0.5f, 2.5f)
         return (1.0f * speedFactor).coerceIn(0.5f, 2.5f)
     }
     
@@ -733,24 +720,23 @@ class PokeApiSync(
     suspend fun run() {
         println("=== Starting PokeAPI Sync (Gen 1-3) ===")
         
-        // Create output directory
         outputDir.mkdirs()
         
         // Fetch reference data
-        await fetchTypes()
-        await fetchAbilities()
+        fetchTypes()
+        fetchAbilities()
         
         // Fetch Pokemon species (Gen 1-3: IDs 1-386)
-        await fetchPokemonSpecies()
+        fetchPokemonSpecies()
         
         // Fetch Pokemon details
-        await fetchPokemonDetails()
+        fetchPokemonDetails()
         
         // Fetch moves used by Gen 1-3 Pokemon
-        await fetchMoves()
+        fetchMoves()
         
         // Fetch evolution chains
-        await fetchEvolutionChains()
+        fetchEvolutionChains()
         
         // Transform and output
         transformAndOutput()
@@ -771,17 +757,26 @@ class PokeApiSync(
     
     private suspend fun fetchAbilities() {
         println("Fetching abilities...")
-        // Fetch abilities relevant to Gen 1-3 (roughly IDs 1-123)
-        for (id in 1..200) {
+        var consecutiveFailures = 0
+        val maxConsecutiveFailures = 50
+        var id = 1
+        while (consecutiveFailures < maxConsecutiveFailures) {
             try {
                 val ability = client.get("/ability/$id/", PokeApiAbility.serializer())
                 val genId = extractIdFromUrl(ability.generation.url) ?: 1
                 if (genId <= 3 || ability.is_main_series) {
                     allAbilities[id] = ability
                 }
+                consecutiveFailures = 0
             } catch (e: Exception) {
-                // Ignore missing abilities
+                println("  Failed to fetch ability $id: ${e.message}")
+                consecutiveFailures++
+                if (consecutiveFailures >= maxConsecutiveFailures) {
+                    println("  Stopping after $maxConsecutiveFailures consecutive failures (last ID: ${id - 1})")
+                    break
+                }
             }
+            id++
         }
         println("Fetched ${allAbilities.size} abilities")
     }
@@ -818,7 +813,6 @@ class PokeApiSync(
         println("Fetching moves...")
         val moveIds = mutableSetOf<Int>()
         
-        // Collect move IDs from all Pokemon learnsets
         for (pokemon in allPokemon.values) {
             for (moveEntry in pokemon.moves) {
                 val moveId = extractIdFromUrl(moveEntry.move.url)
@@ -832,7 +826,6 @@ class PokeApiSync(
         for (moveId in moveIds.sorted()) {
             try {
                 val move = client.get("/move/$moveId/", PokeApiMove.serializer())
-                // Only keep moves introduced in Gen 1-3
                 val genId = extractIdFromUrl(move.generation.url) ?: 1
                 if (genId <= 3) {
                     allMoves[moveId] = move
@@ -949,7 +942,6 @@ class PokeApiSync(
         val description = effectEntry?.effect ?: flavorEntry?.flavor_text ?: ""
         val shortDescription = effectEntry?.short_effect ?: flavorEntry?.flavor_text?.take(100) ?: ""
         
-        // Categorize ability based on name/effects
         val category = categorizeAbility(api.name, description)
         val triggers = extractTriggers(api.name, description, category)
         val parameters = extractParameters(api.name, description)
@@ -960,10 +952,10 @@ class PokeApiSync(
             description = description,
             shortDescription = shortDescription,
             isHidden = api.pokemon.any { it.is_hidden },
-            generationIntroduced = extractIdFromUrl(api.generation.url) ?: 1,
+            gen = extractIdFromUrl(api.generation.url) ?: 1,
             category = category,
             triggers = triggers,
-            parameters = parameters
+            params = parameters
         )
     }
     
@@ -1002,13 +994,12 @@ class PokeApiSync(
             AbilityCategory.ON_HIT -> triggers += AbilityTrigger.ON_HIT
             AbilityCategory.ON_DAMAGED -> triggers += AbilityTrigger.ON_DAMAGE_TAKEN
             AbilityCategory.ON_STATUS -> triggers += AbilityTrigger.ON_STATUS_INFLICTED
-            AbilityCategory.ON_WEATHER -> triggers += AbilityTrigger.ON_WAVE_START // Weather typically starts wave
+            AbilityCategory.ON_WEATHER -> triggers += AbilityTrigger.ON_WAVE_START
             AbilityCategory.ON_FAINT -> triggers += AbilityTrigger.ON_KILL
             AbilityCategory.ON_STAT_CHANGE -> triggers += AbilityTrigger.ON_STAT_BOOST
             else -> {}
         }
         
-        // Additional triggers from description
         if (lowerDesc.contains("low hp") || lowerDesc.contains("low health")) {
             triggers += AbilityTrigger.ON_LOW_HP
         }
@@ -1030,8 +1021,6 @@ class PokeApiSync(
         val lowerDesc = description.lowercase()
         val lowerName = name.lowercase()
         
-        // Extract numeric values from description using simple heuristics
-        // This is a simplified version - in production you'd want more robust parsing
         when (lowerName) {
             "intimidate" -> params["stages"] = -1.0
             "huge-power", "pure-power" -> params["attack_multiplier"] = 2.0
@@ -1108,11 +1097,9 @@ class PokeApiSync(
         val category = MoveCategoryMapper.fromPokeApiName(api.damage_class.name)
         val target = MoveTargetMapper.fromPokeApiName(api.target.name)
         
-        // Parse effects
-        val effects = parseMoveEffects(api, description)
         val flags = parseMoveFlags(api)
+        val effects = parseMoveEffects(api, description, flags)
         
-        // TD-specific fields
         val isContact = flags.contains(MoveFlag.CONTACT)
         val isPunch = flags.contains(MoveFlag.PUNCH)
         val isBite = flags.contains(MoveFlag.BITE)
@@ -1141,7 +1128,7 @@ class PokeApiSync(
             flags = flags,
             description = description,
             shortDescription = shortDescription,
-            generationIntroduced = extractIdFromUrl(api.generation.url) ?: 1,
+            gen = extractIdFromUrl(api.generation.url) ?: 1,
             isContact = isContact,
             isPunch = isPunch,
             isBite = isBite,
@@ -1156,82 +1143,81 @@ class PokeApiSync(
         )
     }
     
-    private fun parseMoveEffects(api: PokeApiMove, description: String): List<MoveEffect> {
+    private fun parseMoveEffects(api: PokeApiMove, description: String, flags: Set<MoveFlag>): List<MoveEffect> {
         val effects = mutableListOf<MoveEffect>()
         val lowerDesc = description.lowercase()
         val chance = (api.effect_chance ?: 100) / 100.0
         
         // Status effects
-        if (lowerDesc.contains("burn")) effects += MoveEffect.StatusEffect(StatusCondition.BURN, chance)
-        if (lowerDesc.contains("paralyze")) effects += MoveEffect.StatusEffect(StatusCondition.PARALYSIS, chance)
-        if (lowerDesc.contains("poison") && !lowerDesc.contains("badly")) effects += MoveEffect.StatusEffect(StatusCondition.POISON, chance)
-        if (lowerDesc.contains("badly poison") || lowerDesc.contains("toxic")) effects += MoveEffect.StatusEffect(StatusCondition.BADLY_POISONED, chance)
-        if (lowerDesc.contains("freeze")) effects += MoveEffect.StatusEffect(StatusCondition.FREEZE, chance)
-        if (lowerDesc.contains("sleep")) effects += MoveEffect.StatusEffect(StatusCondition.SLEEP, chance)
-        if (lowerDesc.contains("flinch")) effects += MoveEffect.Flinch(chance)
-        if (lowerDesc.contains("confus")) effects += MoveEffect.Confusion(chance)
-        if (lowerDesc.contains("attract") || lowerDesc.contains("infatuate")) effects += MoveEffect.Attraction(chance)
+        if (lowerDesc.contains("burn")) effects += StatusEffect(chance, StatusCondition.BURN)
+        if (lowerDesc.contains("paralyze")) effects += StatusEffect(chance, StatusCondition.PARALYSIS)
+        if (lowerDesc.contains("poison") && !lowerDesc.contains("badly")) effects += StatusEffect(chance, StatusCondition.POISON)
+        if (lowerDesc.contains("badly poison") || lowerDesc.contains("toxic")) effects += StatusEffect(chance, StatusCondition.BADLY_POISONED)
+        if (lowerDesc.contains("freeze")) effects += StatusEffect(chance, StatusCondition.FREEZE)
+        if (lowerDesc.contains("sleep")) effects += StatusEffect(chance, StatusCondition.SLEEP)
+        if (lowerDesc.contains("flinch")) effects += Flinch(chance)
+        if (lowerDesc.contains("confus")) effects += Confusion(chance)
+        if (lowerDesc.contains("attract") || lowerDesc.contains("infatuate")) effects += Attraction(chance)
         
         // Stat changes from meta
         if (api.meta != null) {
             api.stat_changes.forEach { change ->
                 val stat = mapStatName(change.stat.name)
                 val target = if (change.change > 0) StatStageTarget.USER else StatStageTarget.TARGET
-                effects += MoveEffect.StatStageChange(target, stat, change.change, chance)
+                effects += StatStageChange(chance, target, stat, change.change)
             }
         }
         
         // Multi-hit
         if (api.meta?.min_hits != null && api.meta?.max_hits != null) {
-            effects += MoveEffect.MultiHit(api.meta.min_hits!!, api.meta.max_hits!!, chance)
+            effects += MultiHit(chance, api.meta.min_hits!!, api.meta.max_hits!!)
         }
         
         // Recoil/Drain
         if (api.meta?.drain != null && api.meta.drain!! > 0) {
-            effects += MoveEffect.Drain(api.meta.drain!! / 100.0, chance)
+            effects += Drain(chance, api.meta.drain!! / 100.0)
         }
         if (lowerDesc.contains("recoil") && api.meta?.drain == null) {
-            // Common recoil fractions
             val recoil = when {
                 lowerDesc.contains("1/2") || lowerDesc.contains("half") -> 0.5
                 lowerDesc.contains("1/3") || lowerDesc.contains("third") -> 0.33
                 lowerDesc.contains("1/4") -> 0.25
                 else -> 0.33
             }
-            effects += MoveEffect.Recoil(recoil, chance)
+            effects += Recoil(chance, recoil)
         }
         
         // Healing
         if (api.meta?.healing != null && api.meta.healing!! > 0) {
-            effects += MoveEffect.Heal(api.meta.healing!! / 100.0, chance)
+            effects += Heal(chance, api.meta.healing!! / 100.0)
         }
         
         // Crit
         if (flags.contains(MoveFlag.ALWAYS_CRIT)) {
-            effects += MoveEffect.CriticalHit(2, 1.0)
+            effects += CriticalHit(1.0, 2)
         } else if (flags.contains(MoveFlag.HIGH_CRIT) || lowerDesc.contains("high critical")) {
-            effects += MoveEffect.CriticalHit(1, chance)
+            effects += CriticalHit(chance, 1)
         }
         
         // Priority
         if (api.priority != 0) {
-            effects += MoveEffect.Priority(api.priority, 1.0)
+            effects += Priority(1.0, api.priority)
         }
         
         // OHKO
         if (flags.contains(MoveFlag.OHKO) || lowerDesc.contains("one-hit") || lowerDesc.contains("ohko")) {
-            effects += MoveEffect.Ohko(chance)
+            effects += Ohko(chance)
         }
         
         // Weather/Terrain
-        if (lowerDesc.contains("rain")) effects += MoveEffect.WeatherChange(Weather.RAIN, 5, chance)
-        if (lowerDesc.contains("sun") || lowerDesc.contains("sunlight")) effects += MoveEffect.WeatherChange(Weather.HARSH_SUNLIGHT, 5, chance)
-        if (lowerDesc.contains("sandstorm")) effects += MoveEffect.WeatherChange(Weather.SANDSTORM, 5, chance)
-        if (lowerDesc.contains("hail") || lowerDesc.contains("snow")) effects += MoveEffect.WeatherChange(Weather.HAIL, 5, chance)
-        if (lowerDesc.contains("electric terrain")) effects += MoveEffect.TerrainChange(Terrain.ELECTRIC, 5, chance)
-        if (lowerDesc.contains("grassy terrain")) effects += MoveEffect.TerrainChange(Terrain.GRASSY, 5, chance)
-        if (lowerDesc.contains("misty terrain")) effects += MoveEffect.TerrainChange(Terrain.MISTY, 5, chance)
-        if (lowerDesc.contains("psychic terrain")) effects += MoveEffect.TerrainChange(Terrain.PSYCHIC, 5, chance)
+        if (lowerDesc.contains("rain")) effects += WeatherChange(chance, Weather.RAIN, 5)
+        if (lowerDesc.contains("sun") || lowerDesc.contains("sunlight")) effects += WeatherChange(chance, Weather.HARSH_SUNLIGHT, 5)
+        if (lowerDesc.contains("sandstorm")) effects += WeatherChange(chance, Weather.SANDSTORM, 5)
+        if (lowerDesc.contains("hail") || lowerDesc.contains("snow")) effects += WeatherChange(chance, Weather.HAIL, 5)
+        if (lowerDesc.contains("electric terrain")) effects += TerrainChange(chance, Terrain.ELECTRIC, 5)
+        if (lowerDesc.contains("grassy terrain")) effects += TerrainChange(chance, Terrain.GRASSY, 5)
+        if (lowerDesc.contains("misty terrain")) effects += TerrainChange(chance, Terrain.MISTY, 5)
+        if (lowerDesc.contains("psychic terrain")) effects += TerrainChange(chance, Terrain.PSYCHIC, 5)
         
         return effects.distinctBy { it.toString() }
     }
@@ -1283,94 +1269,83 @@ class PokeApiSync(
             flag?.let { flags += it }
         }
         
-        // Additional flags from meta/description
-        if (api.meta?.ailment?.name == "confusion") flags += MoveFlag.CONTACT
-        if (api.meta?.category?.name == "net-good") flags += MoveFlag.TARGET_ALL
-        
         return flags
     }
     
-    private fun determineProjectileType(type: PokemonType, category: MoveCategory, flags: Set<MoveFlag>): ProjectileType {
-        if (category == MoveCategory.STATUS) return ProjectileType.MELEE
-        if (flags.contains(MoveFlag.SOUND)) return ProjectileType.WAVE
-        if (flags.contains(MoveFlag.PULSE)) return ProjectileType.BALL
-        if (flags.contains(MoveFlag.WIND)) return ProjectileType.WAVE
+    private fun determineProjectileType(type: PokemonType, category: MoveCategory, flags: Set<MoveFlag>): DataProjectileType {
+        if (category == MoveCategory.STATUS) return DataProjectileType.MELEE
+        if (flags.contains(MoveFlag.SOUND)) return DataProjectileType.WAVE
+        if (flags.contains(MoveFlag.PULSE)) return DataProjectileType.BALL
+        if (flags.contains(MoveFlag.WIND)) return DataProjectileType.WAVE
         
         return when (type) {
-            PokemonType.FIRE -> ProjectileType.BALL
-            PokemonType.WATER -> ProjectileType.ARC
-            PokemonType.ELECTRIC -> ProjectileType.BEAM
-            PokemonType.GRASS -> ProjectileType.ARC
-            PokemonType.ICE -> ProjectileType.BULLET
-            PokemonType.PSYCHIC -> ProjectileType.BEAM
-            PokemonType.DRAGON -> ProjectileType.BEAM
-            PokemonType.DARK -> ProjectileType.BALL
-            PokemonType.FAIRY -> ProjectileType.BALL
-            PokemonType.ROCK -> ProjectileType.BULLET
-            PokemonType.GROUND -> ProjectileType.WAVE
-            PokemonType.FLYING -> ProjectileType.ARC
-            PokemonType.POISON -> ProjectileType.BALL
-            PokemonType.BUG -> ProjectileType.BULLET
-            PokemonType.GHOST -> ProjectileType.BALL
-            PokemonType.STEEL -> ProjectileType.BULLET
-            PokemonType.FIGHTING -> ProjectileType.MELEE
-            else -> ProjectileType.BASIC
+            PokemonType.FIRE -> DataProjectileType.BALL
+            PokemonType.WATER -> DataProjectileType.ARC
+            PokemonType.ELECTRIC -> DataProjectileType.BEAM
+            PokemonType.GRASS -> DataProjectileType.ARC
+            PokemonType.ICE -> DataProjectileType.BULLET
+            PokemonType.PSYCHIC -> DataProjectileType.BEAM
+            PokemonType.DRAGON -> DataProjectileType.BEAM
+            PokemonType.DARK -> DataProjectileType.BALL
+            PokemonType.FAIRY -> DataProjectileType.BALL
+            PokemonType.ROCK -> DataProjectileType.BULLET
+            PokemonType.GROUND -> DataProjectileType.WAVE
+            PokemonType.FLYING -> DataProjectileType.ARC
+            PokemonType.POISON -> DataProjectileType.BALL
+            PokemonType.BUG -> DataProjectileType.BULLET
+            PokemonType.GHOST -> DataProjectileType.BALL
+            PokemonType.STEEL -> DataProjectileType.BULLET
+            PokemonType.FIGHTING -> DataProjectileType.MELEE
+            else -> DataProjectileType.BASIC
         }
     }
     
     private fun determineProjectileColor(type: PokemonType): Int {
         return when (type) {
-            PokemonType.NORMAL -> 0xFFA8A878
-            PokemonType.FIGHTING -> 0xFFC03028
-            PokemonType.FLYING -> 0xFFA890F0
-            PokemonType.POISON -> 0xFFA040A0
-            PokemonType.GROUND -> 0xFFE0C068
-            PokemonType.ROCK -> 0xFFB8A038
-            PokemonType.BUG -> 0xFFA8B820
-            PokemonType.GHOST -> 0xFF705898
-            PokemonType.STEEL -> 0xFFB8B8D0
-            PokemonType.FIRE -> 0xFFF08030
-            PokemonType.WATER -> 0xFF6890F0
-            PokemonType.GRASS -> 0xFF78C850
-            PokemonType.ELECTRIC -> 0xFFF8D030
-            PokemonType.PSYCHIC -> 0xFFF85888
-            PokemonType.ICE -> 0xFF98D8D8
-            PokemonType.DRAGON -> 0xFF7038F8
-            PokemonType.DARK -> 0xFF705848
-            PokemonType.FAIRY -> 0xFFEE99AC
+            PokemonType.NORMAL -> -5744520
+            PokemonType.FIGHTING -> -4161496
+            PokemonType.FLYING -> -5771280
+            PokemonType.POISON -> -6283104
+            PokemonType.GROUND -> -2000792
+            PokemonType.ROCK -> -4710344
+            PokemonType.BUG -> -5763040
+            PokemonType.GHOST -> -9402216
+            PokemonType.STEEL -> -4720432
+            PokemonType.FIRE -> -1032144
+            PokemonType.WATER -> -9971728
+            PokemonType.GRASS -> -8890288
+            PokemonType.ELECTRIC -> -121136
+            PokemonType.PSYCHIC -> -626008
+            PokemonType.ICE -> -655024
+            PokemonType.DRAGON -> -9443080
+            PokemonType.DARK -> -9402216
+            PokemonType.FAIRY -> -1120852
         }
     }
     
     private fun calculateAiWeight(api: PokeApiMove, category: MoveCategory, effects: List<MoveEffect>): Double {
         var weight = 1.0
         
-        // Base weight from power
         weight += (api.power ?: 0) / 100.0
-        
-        // Accuracy bonus
         weight += (api.accuracy ?: 100) / 200.0
-        
-        // Priority bonus
         if (api.priority > 0) weight += 0.5
         
-        // Effect bonuses
         for (effect in effects) {
             when (effect) {
-                is MoveEffect.StatusEffect -> weight += 0.3
-                is MoveEffect.StatStageChange -> weight += 0.2
-                is MoveEffect.Flinch -> weight += 0.2
-                is MoveEffect.Drain -> weight += 0.3
-                is MoveEffect.Heal -> weight += 0.4
-                is MoveEffect.CriticalHit -> weight += 0.2
-                is MoveEffect.Ohko -> weight += 0.5
-                is MoveEffect.WeatherChange -> weight += 0.3
-                is MoveEffect.TerrainChange -> weight += 0.3
-                is MoveEffect.Protect -> weight += 0.2
+                is StatusEffect -> weight += 0.3
+                is StatStageChange -> weight += 0.2
+                is Flinch -> weight += 0.2
+                is Drain -> weight += 0.3
+                is Heal -> weight += 0.4
+                is CriticalHit -> weight += 0.2
+                is Ohko -> weight += 0.5
+                is WeatherChange -> weight += 0.3
+                is TerrainChange -> weight += 0.3
+                is Protect -> weight += 0.2
                 else -> {}
             }
         }
         
-        // Category adjustments
         if (category == MoveCategory.STATUS) weight *= 0.7
         
         return weight.coerceIn(0.1, 5.0)
@@ -1378,13 +1353,13 @@ class PokeApiSync(
     
     private fun determineAiRole(api: PokeApiMove, category: MoveCategory, effects: List<MoveEffect>, flags: Set<MoveFlag>): MoveAIRole {
         if (category == MoveCategory.STATUS) {
-            val hasStatBoost = effects.any { it is MoveEffect.StatStageChange && it.stages > 0 && it.target == StatStageTarget.USER }
-            val hasStatDrop = effects.any { it is MoveEffect.StatStageChange && it.stages < 0 && it.target == StatStageTarget.TARGET }
-            val hasStatus = effects.any { it is MoveEffect.StatusEffect }
-            val hasHeal = effects.any { it is MoveEffect.Heal }
-            val hasProtect = effects.any { it is MoveEffect.Protect }
-            val hasWeather = effects.any { it is MoveEffect.WeatherChange }
-            val hasTerrain = effects.any { it is MoveEffect.TerrainChange }
+            val hasStatBoost = effects.any { it is StatStageChange && it.stages > 0 && it.target == StatStageTarget.USER }
+            val hasStatDrop = effects.any { it is StatStageChange && it.stages < 0 && it.target == StatStageTarget.TARGET }
+            val hasStatus = effects.any { it is StatusEffect }
+            val hasHeal = effects.any { it is Heal }
+            val hasProtect = effects.any { it is Protect }
+            val hasWeather = effects.any { it is WeatherChange }
+            val hasTerrain = effects.any { it is TerrainChange }
             
             return when {
                 hasStatBoost -> MoveAIRole.SETUP
@@ -1406,9 +1381,9 @@ class PokeApiSync(
         return when {
             hasPriority -> MoveAIRole.PRIORITY
             isRevenge -> MoveAIRole.REVENGE
-            flags.contains(MoveFlag.TARGET_ALL) -> MoveAIRole.SPLASH
+            flags.contains(MoveFlag.TARGET_ALL) -> MoveAIRole.DAMAGE
             (api.power ?: 0) >= 120 -> MoveAIRole.DAMAGE
-            effects.any { it is MoveEffect.StatusEffect } -> MoveAIRole.COVERAGE
+            effects.any { it is StatusEffect } -> MoveAIRole.COVERAGE
             else -> MoveAIRole.DAMAGE
         }
     }
@@ -1434,7 +1409,7 @@ class PokeApiSync(
             val ability = Abilities.get(abilityId)
             AbilitySlot(
                 ability = ability,
-                isHidden = slot.is_hidden,
+                hidden = slot.is_hidden,
                 slot = slot.slot
             )
         }
@@ -1442,7 +1417,7 @@ class PokeApiSync(
         // Evolution chain
         val chainId = extractIdFromUrl(species.evolution_chain.url) ?: 1
         val evolutionChain = allEvolutionChains[chainId]?.let { transformEvolutionChain(it, emptyMap()) } 
-            ?: EvolutionChain(baseSpeciesId = species.id, links = emptyList())
+            ?: EvolutionChain(base = species.id, links = emptyList())
         
         // Learnset
         val learnset = transformLearnset(pokemon, moveLookup)
@@ -1457,15 +1432,6 @@ class PokeApiSync(
         val unlockLevel = TdCalculator.calculateUnlockLevel(species.id, rarity, isStarter(species.id))
         val isPseudoLegendary = TdCalculator.isPseudoLegendary(baseStats, species)
         
-        // Forms
-        val forms = pokemon.forms.filter { it.name != pokemon.name }.map { form ->
-            FormInfo(
-                formName = form.name.replace(pokemon.name + "-", ""),
-                spriteAtlasKey = TdCalculator.getSpriteAtlasKey(species.id, form.name, extractIdFromUrl(species.generation.url) ?: 1),
-                isBattleOnly = false // No mega/gigantamax in Gen 1-3
-            )
-        }
-        
         // Sprite URLs
         val spriteKey = TdCalculator.getSpriteAtlasKey(species.id, pokemon.name, extractIdFromUrl(species.generation.url) ?: 1)
         val shinySpriteKey = pokemon.sprites.other?.official_artwork?.front_shiny
@@ -1477,33 +1443,32 @@ class PokeApiSync(
             types = types,
             baseStats = baseStats,
             abilities = abilitySlots,
-            evolutionChain = evolutionChain,
+            evo = evolutionChain,
             learnset = learnset,
-            height = pokemon.height / 10.0f, // decimeters to meters
-            weight = pokemon.weight / 10.0f, // hectograms to kg
-            baseExperience = pokemon.base_experience,
-            baseFriendship = species.base_happiness,
-            growthRate = GrowthRateMapper.fromPokeApiName(species.growth_rate.name),
-            eggGroups = species.egg_groups.map { EggGroupMapper.fromPokeApiName(it.name) }.distinct(),
-            genderRatio = GenderRatioMapper.fromPokeApiGenderRate(species.gender_rate),
+            height = pokemon.height / 10.0f,
+            weight = pokemon.weight / 10.0f,
+            baseExp = pokemon.base_experience,
+            baseFriend = species.base_happiness,
+            growth = GrowthRateMapper.fromPokeApiName(species.growth_rate.name),
+            eggs = species.egg_groups.map { EggGroupMapper.fromPokeApiName(it.name) }.distinct(),
+            gender = GenderRatioMapper.fromPokeApiGenderRate(species.gender_rate),
             catchRate = species.capture_rate,
-            hatchCycles = species.hatch_counter,
-            spriteAtlasKey = spriteKey,
-            shinySpriteAtlasKey = shinySpriteKey,
+            hatch = species.hatch_counter,
+            sprite = spriteKey,
+            shiny = shinySpriteKey,
             rarity = rarity,
-            towerCost = towerCost,
-            towerRange = towerRange,
-            attackSpeed = attackSpeed,
-            projectileSpeed = 10.0f,
-            towerSize = towerSize,
-            preferredRole = preferredRole,
-            unlockLevel = unlockLevel,
-            isStarter = isStarter(species.id),
-            isPseudoLegendary = isPseudoLegendary,
-            isLegendary = species.is_legendary,
-            isMythical = species.is_mythical,
-            isUltraBeast = false,
-            forms = forms
+            cost = towerCost,
+            range = towerRange,
+            atkSpd = attackSpeed,
+            projSpd = 10.0f,
+            size = towerSize,
+            role = preferredRole,
+            unlock = unlockLevel,
+            starter = isStarter(species.id),
+            pseudo = isPseudoLegendary,
+            leg = species.is_legendary,
+            myth = species.is_mythical,
+            ub = false
         )
     }
     
@@ -1520,36 +1485,24 @@ class PokeApiSync(
             
             for (detail in moveEntry.version_group_details) {
                 val genId = extractIdFromUrl(detail.version_group.url) ?: 1
-                if (genId > 3) continue // Only Gen 1-3 learnsets
+                if (genId > 3) continue
                 
                 val method = LearnMethodMapper.fromPokeApiName(detail.move_learn_method.name)
                 val level = if (method == LearnMethod.LEVEL_UP) detail.level_learned_at else null
-                val tmNumber = if (method == LearnMethod.TM) extractTmNumber(detail.version_group.name) else null
                 
                 entries += LearnsetEntry(
                     moveId = moveId,
                     method = method,
                     level = level,
-                    tmNumber = tmNumber,
-                    isEggMove = method == LearnMethod.EGG,
-                    isTutorMove = method == LearnMethod.TUTOR,
-                    preEvolutionOnly = method == LearnMethod.PRE_EVOLUTION
+                    tmNum = null,
+                    egg = method == LearnMethod.EGG,
+                    tutor = method == LearnMethod.TUTOR,
+                    preEvo = method == LearnMethod.PRE_EVOLUTION
                 )
             }
         }
         
         return Learnset(entries.distinctBy { it.moveId to it.method to it.level })
-    }
-    
-    private fun extractTmNumber(versionGroup: String): Int? {
-        // version_group format: "red-blue", "yellow", "gold-silver", "crystal", "ruby-sapphire", etc.
-        // TM numbering changed across generations, simplified here
-        return when (versionGroup) {
-            "red-blue", "yellow" -> null // Gen 1 TMs handled separately
-            "gold-silver", "crystal" -> null // Gen 2
-            "ruby-sapphire", "emerald", "firered-leafgreen" -> null // Gen 3
-            else -> null
-        }
     }
     
     private fun transformEvolutionChain(
@@ -1564,37 +1517,37 @@ class PokeApiSync(
             if (fromId != null) {
                 for (detail in link.evolution_details) {
                     val trigger = EvolutionTriggerMapper.fromPokeApiName(detail.trigger.name)
-                    val triggerValue = detail.min_level?.toString() 
-                        ?? detail.item?.name?.replace("-", "_")
-                        ?? detail.held_item?.name?.replace("-", "_")
-                        ?? detail.known_move?.name?.replace("-", "_")
-                        ?? detail.known_move_type?.name
-                        ?? detail.location?.name
-                        ?? detail.party_species?.name
-                        ?? detail.party_type?.name
-                        ?? detail.trade_species?.name
-                        ?? detail.time_of_day
+                    val triggerValue: String? = detail.min_level?.toString() 
+                        ?: detail.item?.name?.replace("-", "_")
+                        ?: detail.held_item?.name?.replace("-", "_")
+                        ?: detail.known_move?.name?.replace("-", "_")
+                        ?: detail.known_move_type?.name
+                        ?: detail.location?.name
+                        ?: detail.party_species?.name
+                        ?: detail.party_type?.name
+                        ?: detail.trade_species?.name
+                        ?: detail.time_of_day.ifBlank { null }
                     
                     links += EvolutionLink(
-                        fromSpeciesId = fromId,
-                        toSpeciesId = toId,
+                        from = fromId,
+                        to = toId,
                         trigger = trigger,
-                        triggerValue = triggerValue,
-                        minHappiness = detail.min_happiness,
-                        minBeauty = detail.min_beauty,
-                        minAffection = detail.min_affection,
-                        requiredMoveId = detail.known_move?.let { extractIdFromUrl(it.url) },
-                        requiredItemId = detail.item?.let { extractIdFromUrl(it.url) } ?: detail.held_item?.let { extractIdFromUrl(it.url) },
-                        requiredGender = detail.gender,
-                        timeOfDay = detail.time_of_day.ifBlank { null },
-                        locationName = detail.location?.name,
-                        heldItemId = detail.held_item?.let { extractIdFromUrl(it.url) },
-                        knownMoveId = detail.known_move?.let { extractIdFromUrl(it.url) },
-                        knownMoveType = detail.known_move_type?.let { TypeMapper.fromPokeApiUrl(it.url) },
-                        relativePhysicalStats = detail.relative_physical_stats,
-                        partySpeciesId = detail.party_species?.let { extractIdFromUrl(it.url) },
-                        partyType = detail.party_type?.let { TypeMapper.fromPokeApiUrl(it.url) },
-                        tradeSpeciesId = detail.trade_species?.let { extractIdFromUrl(it.url) }
+                        v = triggerValue,
+                        minH = detail.min_happiness,
+                        minB = detail.min_beauty,
+                        minA = detail.min_affection,
+                        reqMove = detail.known_move?.let { extractIdFromUrl(it.url) },
+                        reqItem = detail.item?.let { extractIdFromUrl(it.url) } ?: detail.held_item?.let { extractIdFromUrl(it.url) },
+                        reqGender = detail.gender,
+                        time = detail.time_of_day.ifBlank { null },
+                        loc = detail.location?.name,
+                        held = detail.held_item?.let { extractIdFromUrl(it.url) },
+                        knownMove = detail.known_move?.let { extractIdFromUrl(it.url) },
+                        knownType = detail.known_move_type?.let { TypeMapper.fromPokeApiUrl(it.url) },
+                        relPhys = detail.relative_physical_stats,
+                        partySp = detail.party_species?.let { extractIdFromUrl(it.url) },
+                        partyT = detail.party_type?.let { TypeMapper.fromPokeApiUrl(it.url) },
+                        tradeSp = detail.trade_species?.let { extractIdFromUrl(it.url) }
                     )
                 }
             }
@@ -1607,7 +1560,7 @@ class PokeApiSync(
         val baseId = extractIdFromUrl(chain.chain.species.url) ?: chain.id
         processChain(chain.chain, null)
         
-        return EvolutionChain(baseSpeciesId = baseId, links = links)
+        return EvolutionChain(base = baseId, links = links)
     }
     
     private fun generateTypeChart(): Map<String, Map<String, Double>> {
@@ -1616,9 +1569,9 @@ class PokeApiSync(
         for (attacker in PokemonType.all) {
             val row = mutableMapOf<String, Double>()
             for (defender in PokemonType.all) {
-                row[defender.name] = TypeChart.getEffectiveness(attacker, defender)
+                row[defender.displayName] = TypeChart.getEffectiveness(attacker, defender)
             }
-            chart[attacker.name] = row
+            chart[attacker.displayName] = row
         }
         
         return chart.mapValues { it.value.toMap() }.toMap()
@@ -1635,7 +1588,7 @@ class PokeApiSync(
         val output = json.encodeToString(data as Any?)
         File(outputDir, filename).writeText(output)
     }
-
+    
     /**
      * Generate campaign levels for MVP (15 levels).
      * Maps to the plan's level design.
@@ -1645,384 +1598,384 @@ class PokeApiSync(
             MapData(
                 id = "level_1",
                 name = "Pallet Path",
-                width = 20,
-                height = 15,
-                spawnPoints = listOf(GridPos(0, 7)),
-                goalPoints = listOf(GridPos(19, 7)),
-                pathNodes = (0..19).map { GridPos(it, 7) },
-                buildableTiles = generateBuildableTiles(20, 15, listOf(GridPos(0, 7)), listOf(GridPos(19, 7)), (0..19).map { GridPos(it, 7) }),
+                w = 20,
+                h = 15,
+                sp = listOf(GridPos(0, 7)),
+                gp = listOf(GridPos(19, 7)),
+                pn = (0..19).map { GridPos(it, 7) },
+                bt = generateBuildableTiles(20, 15, listOf(GridPos(0, 7)), listOf(GridPos(19, 7)), (0..19).map { GridPos(it, 7) }),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(16, 3, 5, 2.0f), // Pidgey
-                        SpawnGroup(19, 3, 3, 2.5f)  // Rattata
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 16, lvl = 3, cnt = 5, intv = 2.0f), // Pidgey
+                        SpawnGroup(spId = 19, lvl = 3, cnt = 3, intv = 2.5f)  // Rattata
                     ))
                 )
             ),
             MapData(
                 id = "level_2",
                 name = "Viridian Forest",
-                width = 20,
-                height = 15,
-                spawnPoints = listOf(GridPos(0, 7), GridPos(10, 0)),
-                goalPoints = listOf(GridPos(19, 7)),
-                pathNodes = listOf(
+                w = 20,
+                h = 15,
+                sp = listOf(GridPos(0, 7), GridPos(10, 0)),
+                gp = listOf(GridPos(19, 7)),
+                pn = listOf(
                     GridPos(0, 7), GridPos(5, 7), GridPos(5, 3), GridPos(10, 3), GridPos(10, 11), GridPos(15, 11), GridPos(15, 7), GridPos(19, 7)
                 ),
-                buildableTiles = generateBuildableTiles(20, 15, listOf(GridPos(0, 7), GridPos(10, 0)), listOf(GridPos(19, 7)), 
+                bt = generateBuildableTiles(20, 15, listOf(GridPos(0, 7), GridPos(10, 0)), listOf(GridPos(19, 7)), 
                     listOf(GridPos(0, 7), GridPos(5, 7), GridPos(5, 3), GridPos(10, 3), GridPos(10, 11), GridPos(15, 11), GridPos(15, 7), GridPos(19, 7))),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(10, 4, 4, 2.0f), // Caterpie
-                        SpawnGroup(13, 4, 4, 2.0f)  // Weedle
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 10, lvl = 4, cnt = 4, intv = 2.0f), // Caterpie
+                        SpawnGroup(spId = 13, lvl = 4, cnt = 4, intv = 2.0f)  // Weedle
                     )),
-                    WaveConfig(2, listOf(
-                        SpawnGroup(10, 5, 6, 1.5f),
-                        SpawnGroup(13, 5, 6, 1.5f)
+                    Wave(2, listOf(
+                        SpawnGroup(spId = 10, lvl = 5, cnt = 6, intv = 1.5f),
+                        SpawnGroup(spId = 13, lvl = 5, cnt = 6, intv = 1.5f)
                     ))
                 )
             ),
             MapData(
                 id = "level_3",
                 name = "Pewter Pass",
-                width = 22,
-                height = 14,
-                spawnPoints = listOf(GridPos(0, 6)),
-                goalPoints = listOf(GridPos(21, 6)),
-                pathNodes = listOf(
+                w = 22,
+                h = 14,
+                sp = listOf(GridPos(0, 6)),
+                gp = listOf(GridPos(21, 6)),
+                pn = listOf(
                     GridPos(0, 6), GridPos(4, 6), GridPos(4, 2), GridPos(8, 2), GridPos(8, 10), GridPos(12, 10), GridPos(12, 6), GridPos(16, 6), GridPos(16, 2), GridPos(21, 2)
                 ),
-                buildableTiles = generateBuildableTiles(22, 14, listOf(GridPos(0, 6)), listOf(GridPos(21, 6)),
+                bt = generateBuildableTiles(22, 14, listOf(GridPos(0, 6)), listOf(GridPos(21, 6)),
                     listOf(GridPos(0, 6), GridPos(4, 6), GridPos(4, 2), GridPos(8, 2), GridPos(8, 10), GridPos(12, 10), GridPos(12, 6), GridPos(16, 6), GridPos(16, 2), GridPos(21, 2))),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(74, 5, 5, 2.0f), // Geodude
-                        SpawnGroup(16, 5, 3, 2.5f)  // Pidgey
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 74, lvl = 5, cnt = 5, intv = 2.0f), // Geodude
+                        SpawnGroup(spId = 16, lvl = 5, cnt = 3, intv = 2.5f)  // Pidgey
                     )),
-                    WaveConfig(2, listOf(
-                        SpawnGroup(95, 6, 4, 2.0f), // Onix (mini-boss)
-                        SpawnGroup(74, 6, 4, 1.5f)
+                    Wave(2, listOf(
+                        SpawnGroup(spId = 95, lvl = 6, cnt = 4, intv = 2.0f), // Onix (mini-boss)
+                        SpawnGroup(spId = 74, lvl = 6, cnt = 4, intv = 1.5f)
                     )),
-                    WaveConfig(3, listOf(
-                        SpawnGroup(95, 8, 1, 0f, isBoss = true) // Brock's Onix
+                    Wave(3, listOf(
+                        SpawnGroup(spId = 95, lvl = 8, cnt = 1, intv = 0f, boss = true) // Brock's Onix
                     ))
                 )
             ),
             MapData(
                 id = "level_4",
                 name = "Mt. Moon",
-                width = 24,
-                height = 16,
-                spawnPoints = listOf(GridPos(0, 8), GridPos(12, 0)),
-                goalPoints = listOf(GridPos(23, 8)),
-                pathNodes = listOf(
+                w = 24,
+                h = 16,
+                sp = listOf(GridPos(0, 8), GridPos(12, 0)),
+                gp = listOf(GridPos(23, 8)),
+                pn = listOf(
                     GridPos(0, 8), GridPos(6, 8), GridPos(6, 4), GridPos(12, 4), GridPos(12, 12), GridPos(18, 12), GridPos(18, 8), GridPos(23, 8)
                 ),
-                buildableTiles = generateBuildableTiles(24, 16, listOf(GridPos(0, 8), GridPos(12, 0)), listOf(GridPos(23, 8)),
+                bt = generateBuildableTiles(24, 16, listOf(GridPos(0, 8), GridPos(12, 0)), listOf(GridPos(23, 8)),
                     listOf(GridPos(0, 8), GridPos(6, 8), GridPos(6, 4), GridPos(12, 4), GridPos(12, 12), GridPos(18, 12), GridPos(18, 8), GridPos(23, 8))),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(35, 6, 5, 2.0f), // Clefairy
-                        SpawnGroup(41, 6, 5, 2.0f), // Zubat
-                        SpawnGroup(46, 6, 4, 2.5f)  // Paras
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 35, lvl = 6, cnt = 5, intv = 2.0f), // Clefairy
+                        SpawnGroup(spId = 41, lvl = 6, cnt = 5, intv = 2.0f), // Zubat
+                        SpawnGroup(spId = 46, lvl = 6, cnt = 4, intv = 2.5f)  // Paras
                     )),
-                    WaveConfig(2, listOf(
-                        SpawnGroup(35, 7, 6, 1.5f),
-                        SpawnGroup(41, 7, 6, 1.5f)
+                    Wave(2, listOf(
+                        SpawnGroup(spId = 35, lvl = 7, cnt = 6, intv = 1.5f),
+                        SpawnGroup(spId = 41, lvl = 7, cnt = 6, intv = 1.5f)
                     )),
-                    WaveConfig(3, listOf(
-                        SpawnGroup(42, 8, 4, 2.0f) // Golbat
+                    Wave(3, listOf(
+                        SpawnGroup(spId = 42, lvl = 8, cnt = 4, intv = 2.0f) // Golbat
                     ))
                 )
             ),
             MapData(
                 id = "level_5",
                 name = "Cerulean Cape",
-                width = 20,
-                height = 15,
-                spawnPoints = listOf(GridPos(0, 7)),
-                goalPoints = listOf(GridPos(19, 7)),
-                pathNodes = (0..19).map { GridPos(it, 7) },
-                buildableTiles = generateBuildableTiles(20, 15, listOf(GridPos(0, 7)), listOf(GridPos(19, 7)), (0..19).map { GridPos(it, 7) }),
+                w = 20,
+                h = 15,
+                sp = listOf(GridPos(0, 7)),
+                gp = listOf(GridPos(19, 7)),
+                pn = (0..19).map { GridPos(it, 7) },
+                bt = generateBuildableTiles(20, 15, listOf(GridPos(0, 7)), listOf(GridPos(19, 7)), (0..19).map { GridPos(it, 7) }),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(54, 7, 6, 1.5f), // Psyduck
-                        SpawnGroup(60, 7, 5, 2.0f), // Poliwag
-                        SpawnGroup(63, 7, 4, 2.5f)  // Abra
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 54, lvl = 7, cnt = 6, intv = 1.5f), // Psyduck
+                        SpawnGroup(spId = 60, lvl = 7, cnt = 5, intv = 2.0f), // Poliwag
+                        SpawnGroup(spId = 63, lvl = 7, cnt = 4, intv = 2.5f)  // Abra
                     )),
-                    WaveConfig(2, listOf(
-                        SpawnGroup(54, 8, 7, 1.5f),
-                        SpawnGroup(60, 8, 6, 1.5f)
+                    Wave(2, listOf(
+                        SpawnGroup(spId = 54, lvl = 8, cnt = 7, intv = 1.5f),
+                        SpawnGroup(spId = 60, lvl = 8, cnt = 6, intv = 1.5f)
                     )),
-                    WaveConfig(3, listOf(
-                        SpawnGroup(121, 10, 1, 0f, isBoss = true) // Misty's Starmie
+                    Wave(3, listOf(
+                        SpawnGroup(spId = 121, lvl = 10, cnt = 1, intv = 0f, boss = true) // Misty's Starmie
                     ))
                 )
             ),
             MapData(
                 id = "level_6",
                 name = "Vermilion Docks",
-                width = 22,
-                height = 14,
-                spawnPoints = listOf(GridPos(0, 6), GridPos(11, 13)),
-                goalPoints = listOf(GridPos(21, 6)),
-                pathNodes = listOf(
+                w = 22,
+                h = 14,
+                sp = listOf(GridPos(0, 6), GridPos(11, 13)),
+                gp = listOf(GridPos(21, 6)),
+                pn = listOf(
                     GridPos(0, 6), GridPos(5, 6), GridPos(5, 10), GridPos(11, 10), GridPos(11, 6), GridPos(16, 6), GridPos(16, 10), GridPos(21, 10)
                 ),
-                buildableTiles = generateBuildableTiles(22, 14, listOf(GridPos(0, 6), GridPos(11, 13)), listOf(GridPos(21, 6)),
+                bt = generateBuildableTiles(22, 14, listOf(GridPos(0, 6), GridPos(11, 13)), listOf(GridPos(21, 6)),
                     listOf(GridPos(0, 6), GridPos(5, 6), GridPos(5, 10), GridPos(11, 10), GridPos(11, 6), GridPos(16, 6), GridPos(16, 10), GridPos(21, 10))),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(25, 8, 5, 2.0f), // Pikachu
-                        SpawnGroup(81, 8, 4, 2.0f), // Magnemite
-                        SpawnGroup(100, 8, 4, 2.5f) // Voltorb
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 25, lvl = 8, cnt = 5, intv = 2.0f), // Pikachu
+                        SpawnGroup(spId = 81, lvl = 8, cnt = 4, intv = 2.0f), // Magnemite
+                        SpawnGroup(spId = 100, lvl = 8, cnt = 4, intv = 2.5f) // Voltorb
                     )),
-                    WaveConfig(2, listOf(
-                        SpawnGroup(26, 9, 4, 2.0f), // Raichu
-                        SpawnGroup(82, 9, 3, 2.0f)  // Magneton
+                    Wave(2, listOf(
+                        SpawnGroup(spId = 26, lvl = 9, cnt = 4, intv = 2.0f), // Raichu
+                        SpawnGroup(spId = 82, lvl = 9, cnt = 3, intv = 2.0f)  // Magneton
                     )),
-                    WaveConfig(3, listOf(
-                        SpawnGroup(26, 12, 1, 0f, isBoss = true) // Lt. Surge's Raichu
+                    Wave(3, listOf(
+                        SpawnGroup(spId = 26, lvl = 12, cnt = 1, intv = 0f, boss = true) // Lt. Surge's Raichu
                     ))
                 )
             ),
             MapData(
                 id = "level_7",
                 name = "Lavender Tower",
-                width = 18,
-                height = 16,
-                spawnPoints = listOf(GridPos(0, 8)),
-                goalPoints = listOf(GridPos(17, 8)),
-                pathNodes = listOf(
+                w = 18,
+                h = 16,
+                sp = listOf(GridPos(0, 8)),
+                gp = listOf(GridPos(17, 8)),
+                pn = listOf(
                     GridPos(0, 8), GridPos(4, 8), GridPos(4, 4), GridPos(8, 4), GridPos(8, 12), GridPos(12, 12), GridPos(12, 8), GridPos(17, 8)
                 ),
-                buildableTiles = generateBuildableTiles(18, 16, listOf(GridPos(0, 8)), listOf(GridPos(17, 8)),
+                bt = generateBuildableTiles(18, 16, listOf(GridPos(0, 8)), listOf(GridPos(17, 8)),
                     listOf(GridPos(0, 8), GridPos(4, 8), GridPos(4, 4), GridPos(8, 4), GridPos(8, 12), GridPos(12, 12), GridPos(12, 8), GridPos(17, 8))),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(92, 9, 6, 1.5f), // Gastly
-                        SpawnGroup(93, 9, 4, 2.0f), // Haunter
-                        SpawnGroup(104, 9, 4, 2.0f) // Cubone
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 92, lvl = 9, cnt = 6, intv = 1.5f), // Gastly
+                        SpawnGroup(spId = 93, lvl = 9, cnt = 4, intv = 2.0f), // Haunter
+                        SpawnGroup(spId = 104, lvl = 9, cnt = 4, intv = 2.0f) // Cubone
                     )),
-                    WaveConfig(2, listOf(
-                        SpawnGroup(92, 10, 7, 1.5f),
-                        SpawnGroup(93, 10, 5, 1.5f)
+                    Wave(2, listOf(
+                        SpawnGroup(spId = 92, lvl = 10, cnt = 7, intv = 1.5f),
+                        SpawnGroup(spId = 93, lvl = 10, cnt = 5, intv = 1.5f)
                     )),
-                    WaveConfig(3, listOf(
-                        SpawnGroup(94, 11, 3, 2.0f) // Gengar
+                    Wave(3, listOf(
+                        SpawnGroup(spId = 94, lvl = 11, cnt = 3, intv = 2.0f) // Gengar
                     ))
                 )
             ),
             MapData(
                 id = "level_8",
                 name = "Celadon Gardens",
-                width = 24,
-                height = 14,
-                spawnPoints = listOf(GridPos(0, 6), GridPos(0, 13)),
-                goalPoints = listOf(GridPos(23, 6), GridPos(23, 13)),
-                pathNodes = listOf(
+                w = 24,
+                h = 14,
+                sp = listOf(GridPos(0, 6), GridPos(0, 13)),
+                gp = listOf(GridPos(23, 6), GridPos(23, 13)),
+                pn = listOf(
                     GridPos(0, 6), GridPos(6, 6), GridPos(6, 13), GridPos(12, 13), GridPos(12, 6), GridPos(18, 6), GridPos(18, 13), GridPos(23, 13)
                 ),
-                buildableTiles = generateBuildableTiles(24, 14, listOf(GridPos(0, 6), GridPos(0, 13)), listOf(GridPos(23, 6), GridPos(23, 13)),
+                bt = generateBuildableTiles(24, 14, listOf(GridPos(0, 6), GridPos(0, 13)), listOf(GridPos(23, 6), GridPos(23, 13)),
                     listOf(GridPos(0, 6), GridPos(6, 6), GridPos(6, 13), GridPos(12, 13), GridPos(12, 6), GridPos(18, 6), GridPos(18, 13), GridPos(23, 13))),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(43, 10, 5, 2.0f), // Oddish
-                        SpawnGroup(69, 10, 5, 2.0f), // Bellsprout
-                        SpawnGroup(70, 10, 4, 2.5f)  // Weepinbell
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 43, lvl = 10, cnt = 5, intv = 2.0f), // Oddish
+                        SpawnGroup(spId = 69, lvl = 10, cnt = 5, intv = 2.0f), // Bellsprout
+                        SpawnGroup(spId = 70, lvl = 10, cnt = 4, intv = 2.5f)  // Weepinbell
                     )),
-                    WaveConfig(2, listOf(
-                        SpawnGroup(43, 11, 6, 1.5f),
-                        SpawnGroup(69, 11, 6, 1.5f)
+                    Wave(2, listOf(
+                        SpawnGroup(spId = 43, lvl = 11, cnt = 6, intv = 1.5f),
+                        SpawnGroup(spId = 69, lvl = 11, cnt = 6, intv = 1.5f)
                     )),
-                    WaveConfig(3, listOf(
-                        SpawnGroup(71, 13, 1, 0f, isBoss = true) // Erika's Victreebel
+                    Wave(3, listOf(
+                        SpawnGroup(spId = 71, lvl = 13, cnt = 1, intv = 0f, boss = true) // Erika's Victreebel
                     ))
                 )
             ),
             MapData(
                 id = "level_9",
                 name = "Fuchsia Safari",
-                width = 20,
-                height = 15,
-                spawnPoints = listOf(GridPos(0, 7)),
-                goalPoints = listOf(GridPos(19, 7)),
-                pathNodes = (0..19).map { GridPos(it, 7) },
-                buildableTiles = generateBuildableTiles(20, 15, listOf(GridPos(0, 7)), listOf(GridPos(19, 7)), (0..19).map { GridPos(it, 7) }),
+                w = 20,
+                h = 15,
+                sp = listOf(GridPos(0, 7)),
+                gp = listOf(GridPos(19, 7)),
+                pn = (0..19).map { GridPos(it, 7) },
+                bt = generateBuildableTiles(20, 15, listOf(GridPos(0, 7)), listOf(GridPos(19, 7)), (0..19).map { GridPos(it, 7) }),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(29, 11, 6, 1.5f), // Nidoran♀
-                        SpawnGroup(32, 11, 6, 1.5f), // Nidoran♂
-                        SpawnGroup(31, 11, 4, 2.0f)  // Nidorina
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 29, lvl = 11, cnt = 6, intv = 1.5f), // Nidoran♀
+                        SpawnGroup(spId = 32, lvl = 11, cnt = 6, intv = 1.5f), // Nidoran♂
+                        SpawnGroup(spId = 31, lvl = 11, cnt = 4, intv = 2.0f)  // Nidorina
                     )),
-                    WaveConfig(2, listOf(
-                        SpawnGroup(31, 12, 6, 1.5f),
-                        SpawnGroup(34, 12, 5, 2.0f)  // Nidoking
+                    Wave(2, listOf(
+                        SpawnGroup(spId = 31, lvl = 12, cnt = 6, intv = 1.5f),
+                        SpawnGroup(spId = 34, lvl = 12, cnt = 5, intv = 2.0f)  // Nidoking
                     )),
-                    WaveConfig(3, listOf(
-                        SpawnGroup(34, 14, 1, 0f, isBoss = true) // Koga's Nidoking
+                    Wave(3, listOf(
+                        SpawnGroup(spId = 34, lvl = 14, cnt = 1, intv = 0f, boss = true) // Koga's Nidoking
                     ))
                 )
             ),
             MapData(
                 id = "level_10",
                 name = "Saffron City",
-                width = 22,
-                height = 14,
-                spawnPoints = listOf(GridPos(0, 6), GridPos(11, 0)),
-                goalPoints = listOf(GridPos(21, 6)),
-                pathNodes = listOf(
+                w = 22,
+                h = 14,
+                sp = listOf(GridPos(0, 6), GridPos(11, 0)),
+                gp = listOf(GridPos(21, 6)),
+                pn = listOf(
                     GridPos(0, 6), GridPos(5, 6), GridPos(5, 10), GridPos(11, 10), GridPos(11, 6), GridPos(16, 6), GridPos(16, 10), GridPos(21, 10)
                 ),
-                buildableTiles = generateBuildableTiles(22, 14, listOf(GridPos(0, 6), GridPos(11, 0)), listOf(GridPos(21, 6)),
+                bt = generateBuildableTiles(22, 14, listOf(GridPos(0, 6), GridPos(11, 0)), listOf(GridPos(21, 6)),
                     listOf(GridPos(0, 6), GridPos(5, 6), GridPos(5, 10), GridPos(11, 10), GridPos(11, 6), GridPos(16, 6), GridPos(16, 10), GridPos(21, 10))),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(63, 12, 5, 2.0f), // Abra
-                        SpawnGroup(64, 12, 4, 2.0f), // Kadabra
-                        SpawnGroup(122, 12, 4, 2.0f) // Mr. Mime
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 63, lvl = 12, cnt = 5, intv = 2.0f), // Abra
+                        SpawnGroup(spId = 64, lvl = 12, cnt = 4, intv = 2.0f), // Kadabra
+                        SpawnGroup(spId = 122, lvl = 12, cnt = 4, intv = 2.0f) // Mr. Mime
                     )),
-                    WaveConfig(2, listOf(
-                        SpawnGroup(64, 13, 6, 1.5f),
-                        SpawnGroup(65, 13, 4, 2.0f)  // Alakazam
+                    Wave(2, listOf(
+                        SpawnGroup(spId = 64, lvl = 13, cnt = 6, intv = 1.5f),
+                        SpawnGroup(spId = 65, lvl = 13, cnt = 4, intv = 2.0f)  // Alakazam
                     )),
-                    WaveConfig(3, listOf(
-                        SpawnGroup(65, 15, 1, 0f, isBoss = true) // Sabrina's Alakazam
+                    Wave(3, listOf(
+                        SpawnGroup(spId = 65, lvl = 15, cnt = 1, intv = 0f, boss = true) // Sabrina's Alakazam
                     ))
                 )
             ),
             MapData(
                 id = "level_11",
                 name = "Cinnabar Lab",
-                width = 24,
-                height = 16,
-                spawnPoints = listOf(GridPos(0, 8)),
-                goalPoints = listOf(GridPos(23, 8)),
-                pathNodes = listOf(
+                w = 24,
+                h = 16,
+                sp = listOf(GridPos(0, 8)),
+                gp = listOf(GridPos(23, 8)),
+                pn = listOf(
                     GridPos(0, 8), GridPos(6, 8), GridPos(6, 4), GridPos(12, 4), GridPos(12, 12), GridPos(18, 12), GridPos(18, 8), GridPos(23, 8)
                 ),
-                buildableTiles = generateBuildableTiles(24, 16, listOf(GridPos(0, 8)), listOf(GridPos(23, 8)),
+                bt = generateBuildableTiles(24, 16, listOf(GridPos(0, 8)), listOf(GridPos(23, 8)),
                     listOf(GridPos(0, 8), GridPos(6, 8), GridPos(6, 4), GridPos(12, 4), GridPos(12, 12), GridPos(18, 12), GridPos(18, 8), GridPos(23, 8))),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(37, 13, 5, 2.0f), // Vulpix
-                        SpawnGroup(58, 13, 5, 2.0f), // Growlithe
-                        SpawnGroup(59, 13, 4, 2.5f)  // Arcanine
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 37, lvl = 13, cnt = 5, intv = 2.0f), // Vulpix
+                        SpawnGroup(spId = 58, lvl = 13, cnt = 5, intv = 2.0f), // Growlithe
+                        SpawnGroup(spId = 59, lvl = 13, cnt = 4, intv = 2.5f)  // Arcanine
                     )),
-                    WaveConfig(2, listOf(
-                        SpawnGroup(37, 14, 6, 1.5f),
-                        SpawnGroup(58, 14, 6, 1.5f)
+                    Wave(2, listOf(
+                        SpawnGroup(spId = 37, lvl = 14, cnt = 6, intv = 1.5f),
+                        SpawnGroup(spId = 58, lvl = 14, cnt = 6, intv = 1.5f)
                     )),
-                    WaveConfig(3, listOf(
-                        SpawnGroup(59, 16, 1, 0f, isBoss = true) // Blaine's Arcanine
+                    Wave(3, listOf(
+                        SpawnGroup(spId = 59, lvl = 16, cnt = 1, intv = 0f, boss = true) // Blaine's Arcanine
                     ))
                 )
             ),
             MapData(
                 id = "level_12",
                 name = "Viridian Gym",
-                width = 22,
-                height = 14,
-                spawnPoints = listOf(GridPos(0, 6)),
-                goalPoints = listOf(GridPos(21, 6)),
-                pathNodes = listOf(
+                w = 22,
+                h = 14,
+                sp = listOf(GridPos(0, 6)),
+                gp = listOf(GridPos(21, 6)),
+                pn = listOf(
                     GridPos(0, 6), GridPos(4, 6), GridPos(4, 2), GridPos(8, 2), GridPos(8, 10), GridPos(12, 10), GridPos(12, 6), GridPos(16, 6), GridPos(16, 2), GridPos(21, 2)
                 ),
-                buildableTiles = generateBuildableTiles(22, 14, listOf(GridPos(0, 6)), listOf(GridPos(21, 6)),
+                bt = generateBuildableTiles(22, 14, listOf(GridPos(0, 6)), listOf(GridPos(21, 6)),
                     listOf(GridPos(0, 6), GridPos(4, 6), GridPos(4, 2), GridPos(8, 2), GridPos(8, 10), GridPos(12, 10), GridPos(12, 6), GridPos(16, 6), GridPos(16, 2), GridPos(21, 2))),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(27, 14, 5, 2.0f), // Sandshrew
-                        SpawnGroup(28, 14, 5, 2.0f), // Sandslash
-                        SpawnGroup(111, 14, 4, 2.0f) // Rhyhorn
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 27, lvl = 14, cnt = 5, intv = 2.0f), // Sandshrew
+                        SpawnGroup(spId = 28, lvl = 14, cnt = 5, intv = 2.0f), // Sandslash
+                        SpawnGroup(spId = 111, lvl = 14, cnt = 4, intv = 2.0f) // Rhyhorn
                     )),
-                    WaveConfig(2, listOf(
-                        SpawnGroup(28, 15, 6, 1.5f),
-                        SpawnGroup(111, 15, 5, 1.5f)
+                    Wave(2, listOf(
+                        SpawnGroup(spId = 28, lvl = 15, cnt = 6, intv = 1.5f),
+                        SpawnGroup(spId = 111, lvl = 15, cnt = 5, intv = 1.5f)
                     )),
-                    WaveConfig(3, listOf(
-                        SpawnGroup(112, 17, 1, 0f, isBoss = true) // Giovanni's Rhydon
+                    Wave(3, listOf(
+                        SpawnGroup(spId = 112, lvl = 17, cnt = 1, intv = 0f, boss = true) // Giovanni's Rhydon
                     ))
                 )
             ),
             MapData(
                 id = "level_13",
                 name = "Elite Path",
-                width = 24,
-                height = 16,
-                spawnPoints = listOf(GridPos(0, 8)),
-                goalPoints = listOf(GridPos(23, 8)),
-                pathNodes = (0..23).map { GridPos(it, 8) },
-                buildableTiles = generateBuildableTiles(24, 16, listOf(GridPos(0, 8)), listOf(GridPos(23, 8)), (0..23).map { GridPos(it, 8) }),
+                w = 24,
+                h = 16,
+                sp = listOf(GridPos(0, 8)),
+                gp = listOf(GridPos(23, 8)),
+                pn = (0..23).map { GridPos(it, 8) },
+                bt = generateBuildableTiles(24, 16, listOf(GridPos(0, 8)), listOf(GridPos(23, 8)), (0..23).map { GridPos(it, 8) }),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(131, 15, 4, 2.5f), // Lapras
-                        SpawnGroup(132, 15, 4, 2.5f), // Ditto
-                        SpawnGroup(144, 15, 3, 3.0f)  // Articuno
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 131, lvl = 15, cnt = 4, intv = 2.5f), // Lapras
+                        SpawnGroup(spId = 132, lvl = 15, cnt = 4, intv = 2.5f), // Ditto
+                        SpawnGroup(spId = 144, lvl = 15, cnt = 3, intv = 3.0f)  // Articuno
                     )),
-                    WaveConfig(2, listOf(
-                        SpawnGroup(145, 16, 3, 3.0f), // Zapdos
-                        SpawnGroup(146, 16, 3, 3.0f)  // Moltres
+                    Wave(2, listOf(
+                        SpawnGroup(spId = 145, lvl = 16, cnt = 3, intv = 3.0f), // Zapdos
+                        SpawnGroup(spId = 146, lvl = 16, cnt = 3, intv = 3.0f)  // Moltres
                     )),
-                    WaveConfig(3, listOf(
-                        SpawnGroup(131, 18, 1, 0f, isBoss = true) // Lorelei's Lapras
+                    Wave(3, listOf(
+                        SpawnGroup(spId = 131, lvl = 18, cnt = 1, intv = 0f, boss = true) // Lorelei's Lapras
                     ))
                 )
             ),
             MapData(
                 id = "level_14",
                 name = "Champion Road",
-                width = 24,
-                height = 16,
-                spawnPoints = listOf(GridPos(0, 8), GridPos(12, 0), GridPos(12, 15)),
-                goalPoints = listOf(GridPos(23, 8)),
-                pathNodes = listOf(
+                w = 24,
+                h = 16,
+                sp = listOf(GridPos(0, 8), GridPos(12, 0), GridPos(12, 15)),
+                gp = listOf(GridPos(23, 8)),
+                pn = listOf(
                     GridPos(0, 8), GridPos(6, 8), GridPos(6, 4), GridPos(12, 4), GridPos(12, 12), GridPos(18, 12), GridPos(18, 8), GridPos(23, 8)
                 ),
-                buildableTiles = generateBuildableTiles(24, 16, listOf(GridPos(0, 8), GridPos(12, 0), GridPos(12, 15)), listOf(GridPos(23, 8)),
+                bt = generateBuildableTiles(24, 16, listOf(GridPos(0, 8), GridPos(12, 0), GridPos(12, 15)), listOf(GridPos(23, 8)),
                     listOf(GridPos(0, 8), GridPos(6, 8), GridPos(6, 4), GridPos(12, 4), GridPos(12, 12), GridPos(18, 12), GridPos(18, 8), GridPos(23, 8))),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(56, 16, 5, 2.0f), // Mankey
-                        SpawnGroup(68, 16, 5, 2.0f), // Machop
-                        SpawnGroup(106, 16, 4, 2.5f) // Hitmonlee
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 56, lvl = 16, cnt = 5, intv = 2.0f), // Mankey
+                        SpawnGroup(spId = 68, lvl = 16, cnt = 5, intv = 2.0f), // Machop
+                        SpawnGroup(spId = 106, lvl = 16, cnt = 4, intv = 2.5f) // Hitmonlee
                     )),
-                    WaveConfig(2, listOf(
-                        SpawnGroup(57, 17, 4, 2.0f), // Primeape
-                        SpawnGroup(68, 17, 5, 1.5f)
+                    Wave(2, listOf(
+                        SpawnGroup(spId = 57, lvl = 17, cnt = 4, intv = 2.0f), // Primeape
+                        SpawnGroup(spId = 68, lvl = 17, cnt = 5, intv = 1.5f)
                     )),
-                    WaveConfig(3, listOf(
-                        SpawnGroup(106, 19, 1, 0f, isBoss = true), // Bruno's Hitmonlee
-                        SpawnGroup(107, 19, 1, 5.0f, isBoss = true)  // Bruno's Hitmonchan
+                    Wave(3, listOf(
+                        SpawnGroup(spId = 106, lvl = 19, cnt = 1, intv = 0f, boss = true), // Bruno's Hitmonlee
+                        SpawnGroup(spId = 107, lvl = 19, cnt = 1, intv = 5.0f, boss = true)  // Bruno's Hitmonchan
                     ))
                 )
             ),
             MapData(
                 id = "level_15",
                 name = "Hall of Fame",
-                width = 24,
-                height = 16,
-                spawnPoints = listOf(GridPos(0, 8)),
-                goalPoints = listOf(GridPos(23, 8)),
-                pathNodes = (0..23).map { GridPos(it, 8) },
-                buildableTiles = generateBuildableTiles(24, 16, listOf(GridPos(0, 8)), listOf(GridPos(23, 8)), (0..23).map { GridPos(it, 8) }),
+                w = 24,
+                h = 16,
+                sp = listOf(GridPos(0, 8)),
+                gp = listOf(GridPos(23, 8)),
+                pn = (0..23).map { GridPos(it, 8) },
+                bt = generateBuildableTiles(24, 16, listOf(GridPos(0, 8)), listOf(GridPos(23, 8)), (0..23).map { GridPos(it, 8) }),
                 waves = listOf(
-                    WaveConfig(1, listOf(
-                        SpawnGroup(150, 18, 3, 3.0f), // Mewtwo
-                        SpawnGroup(151, 18, 3, 3.0f), // Mew
-                        SpawnGroup(146, 18, 2, 4.0f)  // Moltres
+                    Wave(1, listOf(
+                        SpawnGroup(spId = 150, lvl = 18, cnt = 3, intv = 3.0f), // Mewtwo
+                        SpawnGroup(spId = 151, lvl = 18, cnt = 3, intv = 3.0f), // Mew
+                        SpawnGroup(spId = 146, lvl = 18, cnt = 2, intv = 4.0f)  // Moltres
                     )),
-                    WaveConfig(2, listOf(
-                        SpawnGroup(144, 19, 2, 4.0f), // Articuno
-                        SpawnGroup(145, 19, 2, 4.0f)  // Zapdos
+                    Wave(2, listOf(
+                        SpawnGroup(spId = 144, lvl = 19, cnt = 2, intv = 4.0f), // Articuno
+                        SpawnGroup(spId = 145, lvl = 19, cnt = 2, intv = 4.0f)  // Zapdos
                     )),
-                    WaveConfig(3, listOf(
-                        SpawnGroup(150, 22, 1, 0f, isBoss = true) // Champion's Mewtwo
+                    Wave(3, listOf(
+                        SpawnGroup(spId = 150, lvl = 22, cnt = 1, intv = 0f, boss = true) // Champion's Mewtwo
                     ))
                 )
             )
         )
     }
-
+    
     private fun generateBuildableTiles(
         width: Int, height: Int,
         spawnPoints: List<GridPos>,
@@ -2044,10 +1997,10 @@ class PokeApiSync(
 // MAIN ENTRY POINT
 // ============================================================================
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 fun main(args: Array<String>) = runBlocking {
     val cacheDir = File("cache/pokeapi")
-    val outputDir = File("../core/src/main/resources/data")
+    val outputDir = File("../app/src/main/assets/data")
     
     val cache = CacheManager(cacheDir)
     val rateLimiter = RateLimiter(100)

@@ -6,8 +6,11 @@ import com.pokemontd.data.repository.LocalDataStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 
-class CampaignViewModel(
+@HiltViewModel
+class CampaignViewModel @Inject constructor(
     private val localDataStore: LocalDataStore
 ) : ViewModel() {
 
@@ -31,7 +34,6 @@ class CampaignViewModel(
     }
 
     fun onLevelSelected(levelId: String) {
-        // Check if level is unlocked
         if (isLevelUnlocked(levelId)) {
             _uiState.update { it.copy(selectedLevel = levelId, showLevelPreview = true) }
         }
@@ -39,11 +41,9 @@ class CampaignViewModel(
 
     fun onLevelPreviewConfirmed() {
         _uiState.update { it.copy(showLevelPreview = false) }
-        // Navigation handled by Activity
     }
 
     fun isLevelUnlocked(levelId: String): Boolean {
-        // Level 1 always unlocked, others need previous completed
         if (levelId == "level_1") return true
         val levelNum = levelId.removePrefix("level_").toIntOrNull() ?: 1
         return uiState.value.completedLevels.contains("level_${levelNum - 1}")
@@ -62,11 +62,4 @@ data class CampaignUiState(
     val levelStars: Map<String, Int> = emptyMap(),
     val selectedLevel: String? = null,
     val showLevelPreview: Boolean = false
-)
-
-data class CampaignProgress(
-    val completedLevels: Set<String> = emptySet(),
-    val currentLevel: String = "level_1",
-    val totalStars: Int = 0,
-    val unlockedTowers: Set<Int> = emptySet()
 )

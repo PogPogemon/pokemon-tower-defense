@@ -5,14 +5,11 @@ import androidx.datastore.preferences.DataStore
 import androidx.datastore.preferences.Preferences
 import androidx.datastore.preferences.edit
 import androidx.datastore.preferences.preferencesKey
-import androidx.datastore.preferences.preferencesKey
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.coroutines.tasks.await
-import com.google.protobuf.InvalidProtocolBufferException
 
 class LocalDataStore(private val dataStore: DataStore<Preferences>) {
 
@@ -60,7 +57,9 @@ class LocalDataStore(private val dataStore: DataStore<Preferences>) {
 
     private fun getNextLevel(currentLevel: String): String {
         val num = currentLevel.removePrefix("level_").toIntOrNull() ?: 1
-        return "level_${num + 1}"
+        val nextNum = num + 1
+        if (nextNum > 15) return currentLevel // Cap at level 15
+        return "level_$nextNum"
     }
 
     // Owned Cosmetics
@@ -174,10 +173,10 @@ enum class GraphicsQuality {
 @kotlinx.serialization.Serializable
 data class PlayerStats(
     val totalPlayTime: Long = 0,
-    totalEnemiesDefeated: Long = 0,
-    totalTowersPlaced: Long = 0,
-    totalCurrencyEarned: Long = 0,
-    highestWaveReached: Int = 0,
-    favoriteTower: Int? = null,
-    achievementsUnlocked: Set<String> = emptySet()
+    val totalEnemiesDefeated: Long = 0,
+    val totalTowersPlaced: Long = 0,
+    val totalCurrencyEarned: Long = 0,
+    val highestWaveReached: Int = 0,
+    val favoriteTower: Int? = null,
+    val achievementsUnlocked: Set<String> = emptySet()
 )

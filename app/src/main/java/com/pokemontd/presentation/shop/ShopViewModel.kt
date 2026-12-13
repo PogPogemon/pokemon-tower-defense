@@ -13,15 +13,17 @@ import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.QueryProductDetailsParams
+import com.android.billingclient.api.QueryPurchasesParams
 import com.pokemontd.data.repository.LocalDataStore
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.receive
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 
-class ShopViewModel(
+@HiltViewModel
+class ShopViewModel @Inject constructor(
     private val billingClient: BillingClient,
     private val localDataStore: LocalDataStore
 ) : ViewModel() {
@@ -29,7 +31,7 @@ class ShopViewModel(
     private val _uiState = MutableStateFlow(ShopUiState())
     val uiState = _uiState.asStateFlow()
 
-    private val purchaseChannel = Channel<Purchase>()
+    private val purchaseChannel = Channel<Purchase>(Channel.UNLIMITED)
     private var isBillingReady = false
     private var cachedProducts: List<ProductDetails> = emptyList()
 
@@ -45,6 +47,7 @@ class ShopViewModel(
                 if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                     isBillingReady = true
                     queryProducts()
+                    queryPurchases()
                 } else {
                     _uiState.update { it.copy(billingError = "Shop unavailable: ${billingResult.debugMessage}") }
                 }
@@ -52,12 +55,13 @@ class ShopViewModel(
 
             override fun onBillingServiceDisconnected() {
                 isBillingReady = false
+                // Attempt to reconnect
+                initializeBilling()
             }
         })
     }
 
     private fun queryProducts() {
-        // Product IDs defined in Play Console
         val productIds = listOf(
             "skin_pikachu_santa",
             "skin_charizard_shiny",
@@ -97,6 +101,22 @@ class ShopViewModel(
         }
     }
 
+    private fun queryPurchases() {
+        if (!isBillingReady) return
+        
+        val params = QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.INAPP)
+            .build()
+
+        billingClient.queryPurchasesAsync(params) { billingResult, purchases ->
+            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                purchases.forEach { purchase ->
+                    purchaseChannel.trySend(purchase)
+                }
+            }
+        }
+    }
+
     private fun loadOwnedItems() {
         viewModelScope.launch {
             val owned = localDataStore.getOwnedCosmetics()
@@ -106,18 +126,8 @@ class ShopViewModel(
 
     private fun observePurchases() {
         viewModelScope.launch {
-            billingClient.queryPurchasesAsync(BillingClient.ProductType.INAPP) { billingResult, purchases ->
-                if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                    purchases.forEach { purchase ->
-                        purchaseChannel.trySend(purchase)
-                    }
-                }
-            }
-        }
-
-        viewModelScope.launch {
             for (purchase in purchaseChannel) {
-                handlePurchase(purchase)
+                viewModelScope.launch { handlePurchase(purchase) }
             }
         }
     }

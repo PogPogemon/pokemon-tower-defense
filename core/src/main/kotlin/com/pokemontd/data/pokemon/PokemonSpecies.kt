@@ -1,151 +1,107 @@
 package com.pokemontd.data.pokemon
 
+import com.pokemontd.domain.battle.StatCalculator
 import kotlinx.serialization.Serializable
 
-enum class Rarity(val color: Int, val displayName: String, val baseDropRate: Double) {
-    COMMON(0xFF9E9E9E, "Common", 0.5),
-    UNCOMMON(0xFF4CAF50, "Uncommon", 0.25),
-    RARE(0xFF2196F3, "Rare", 0.15),
-    EPIC(0xFF9C27B0, "Epic", 0.07),
-    LEGENDARY(0xFFFF9800, "Legendary", 0.02),
-    MYTHICAL(0xFFF44336, "Mythical", 0.01);
-
-    companion object { fun fromWeight(weight: Int): Rarity = when { weight >= 600 -> LEGENDARY; weight >= 500 -> EPIC; weight >= 400 -> RARE; weight >= 300 -> UNCOMMON; else -> COMMON } }
+enum class Rarity(val color: Int, val displayName: String, val drop: Double) {
+    COMMON(-657930, "Common", 0.5), UNCOMMON(-11777040, "Uncommon", 0.25),
+    RARE(-14494165, "Rare", 0.15), EPIC(-6485840, "Epic", 0.07),
+    LEGENDARY(-54016, "Legendary", 0.02), MYTHICAL(-1236906, "Mythical", 0.01);
+    companion object { fun fromW(w: Int) = when { w>=600->LEGENDARY; w>=500->EPIC; w>=400->RARE; w>=300->UNCOMMON; else->COMMON } }
 }
 
-enum class EvolutionTrigger(val description: String) {
-    LEVEL_UP("Reach level {value}"), USE_ITEM("Use {item}"), TRADE("Trade"), FRIENDSHIP("High friendship ({value}+)"),
-    FRIENDSHIP_DAY("High friendship, daytime"), FRIENDSHIP_NIGHT("High friendship, nighttime"),
-    LEVEL_UP_ITEM("Level up holding {item}"), LEVEL_UP_MOVE("Level up knowing {move}"),
-    LEVEL_UP_LOCATION("Level up at {location}"), LEVEL_UP_TIME_DAY("Level up during day"),
-    LEVEL_UP_TIME_NIGHT("Level up during night"), BEAUTY("Beauty {value}+"),
-    AFFECTION("High affection ({value}+)"), OTHER("Special condition"), NONE("Cannot evolve");
-    companion object { fun parse(raw: String): EvolutionTrigger = when (raw.lowercase()) { "level up" -> LEVEL_UP; "use item" -> USE_ITEM; "trade" -> TRADE; "friendship" -> FRIENDSHIP; "friendship day" -> FRIENDSHIP_DAY; "friendship night" -> FRIENDSHIP_NIGHT; "level up item" -> LEVEL_UP_ITEM; "level up move" -> LEVEL_UP_MOVE; "level up location" -> LEVEL_UP_LOCATION; "level up time day" -> LEVEL_UP_TIME_DAY; "level up time night" -> LEVEL_UP_TIME_NIGHT; "beauty" -> BEAUTY; "affection" -> AFFECTION; "other" -> OTHER; "none" -> NONE; else -> OTHER } }
+enum class EvolutionTrigger(val desc: String) {
+    LEVEL_UP("Level {v}"), USE_ITEM("Use {item}"), TRADE("Trade"), FRIENDSHIP("Friendship {v}+"),
+    FRIENDSHIP_DAY("Friendship day"), FRIENDSHIP_NIGHT("Friendship night"),
+    LEVEL_UP_ITEM("Level up with {item}"), LEVEL_UP_MOVE("Level up with {move}"),
+    LEVEL_UP_LOCATION("Level up at {loc}"), LEVEL_UP_TIME_DAY("Level up day"),
+    LEVEL_UP_TIME_NIGHT("Level up night"), BEAUTY("Beauty {v}+"),
+    AFFECTION("Affection {v}+"), OTHER("Special"), NONE("None");
+    companion object { fun parse(s: String) = when(s.lowercase()){"level up"->LEVEL_UP; "use item"->USE_ITEM; "trade"->TRADE; "friendship"->FRIENDSHIP; "friendship day"->FRIENDSHIP_DAY; "friendship night"->FRIENDSHIP_NIGHT; "level up item"->LEVEL_UP_ITEM; "level up move"->LEVEL_UP_MOVE; "level up location"->LEVEL_UP_LOCATION; "level up time day"->LEVEL_UP_TIME_DAY; "level up time night"->LEVEL_UP_TIME_NIGHT; "beauty"->BEAUTY; "affection"->AFFECTION; "other"->OTHER; "none"->NONE; else->OTHER} }
 }
 
-@Serializable
-data class EvolutionLink(
-    val fromSpeciesId: Int, val toSpeciesId: Int, val trigger: EvolutionTrigger,
-    val triggerValue: String? = null, val minHappiness: Int? = null, val minBeauty: Int? = null,
-    val minAffection: Int? = null, val requiredMoveId: Int? = null, val requiredItemId: Int? = null,
-    val requiredGender: Int? = null, val timeOfDay: String? = null, val locationName: String? = null,
-    val heldItemId: Int? = null, val knownMoveId: Int? = null, val knownMoveType: PokemonType? = null,
-    val relativePhysicalStats: Int? = null, val partySpeciesId: Int? = null, val partyType: PokemonType? = null,
-    val tradeSpeciesId: Int? = null
+@Serializable data class EvolutionLink(
+    val from: Int, val to: Int, val trigger: EvolutionTrigger,
+    val v: String? = null, val minH: Int? = null, val minB: Int? = null, val minA: Int? = null,
+    val reqMove: Int? = null, val reqItem: Int? = null, val reqGender: Int? = null,
+    val time: String? = null, val loc: String? = null, val held: Int? = null,
+    val knownMove: Int? = null, val knownType: PokemonType? = null, val relPhys: Int? = null,
+    val partySp: Int? = null, val partyT: PokemonType? = null, val tradeSp: Int? = null
 )
 
-@Serializable
-data class EvolutionChain(val baseSpeciesId: Int, val links: List<EvolutionLink>) {
-    fun getEvolutionsFrom(speciesId: Int): List<EvolutionLink> = links.filter { it.fromSpeciesId == speciesId }
-    fun getPreEvolution(speciesId: Int): EvolutionLink? = links.find { it.toSpeciesId == speciesId }
-    fun isFinalEvolution(speciesId: Int): Boolean = !links.any { it.fromSpeciesId == speciesId }
-    fun isBaseEvolution(speciesId: Int): Boolean = !links.any { it.toSpeciesId == speciesId }
-    fun getAllSpeciesIds(): Set<Int> = (links.map { it.toSpeciesId } + baseSpeciesId).toSet()
+@Serializable data class EvolutionChain(val base: Int, val links: List<EvolutionLink>) {
+    fun from(s: Int) = links.filter { it.from == s }
+    fun pre(s: Int) = links.find { it.to == s }
+    fun isFinal(s: Int) = !links.any { it.from == s }
+    fun isBase(s: Int) = !links.any { it.to == s }
+    fun all(): Set<Int> = (links.map { it.to } + base).toSet()
 }
 
-@Serializable
-data class AbilitySlot(val ability: Ability, val isHidden: Boolean = false, val slot: Int = 0)
+@Serializable data class AbilitySlot(val ability: Ability, val hidden: Boolean = false, val slot: Int = 0)
 
-@Serializable
-data class PokemonSpecies(
+@Serializable data class PokemonSpecies(
     val id: Int, val name: String, val types: List<PokemonType>, val baseStats: BaseStats,
-    val abilities: List<AbilitySlot>, val evolutionChain: EvolutionChain, val learnset: Learnset,
-    val height: Float, val weight: Float, val baseExperience: Int, val baseFriendship: Int,
-    val growthRate: GrowthRate, val eggGroups: List<EggGroup>, val genderRatio: GenderRatio,
-    val catchRate: Int, val hatchCycles: Int, val spriteAtlasKey: String,
-    val shinySpriteAtlasKey: String? = null, val rarity: Rarity = Rarity.COMMON,
-    val towerCost: Int = 100, val towerRange: Float = 3.0f, val attackSpeed: Float = 1.0f,
-    val projectileSpeed: Float = 10.0f, val towerSize: TowerSize = TowerSize.MEDIUM,
-    val preferredRole: TowerRole = TowerRole.DAMAGE, val unlockLevel: Int = 1,
-    val isStarter: Boolean = false, val isPseudoLegendary: Boolean = false,
-    val isLegendary: Boolean = false, val isMythical: Boolean = false,
-    val isUltraBeast: Boolean = false, val forms: List<FormInfo> = emptyList()
+    val abilities: List<AbilitySlot>, val evo: EvolutionChain, val learnset: Learnset,
+    val height: Float, val weight: Float, val baseExp: Int, val baseFriend: Int,
+    val growth: GrowthRate, val eggs: List<EggGroup>, val gender: GenderRatio,
+    val catchRate: Int, val hatch: Int, val sprite: String, val shiny: String? = null,
+    val rarity: Rarity = Rarity.COMMON, val cost: Int = 100, val range: Float = 3f,
+    val atkSpd: Float = 1f, val projSpd: Float = 10f, val size: TowerSize = TowerSize.MEDIUM,
+    val role: TowerRole = TowerRole.DAMAGE, val unlock: Int = 1,
+    val starter: Boolean = false, val pseudo: Boolean = false, val leg: Boolean = false,
+    val myth: Boolean = false, val ub: Boolean = false
 )
 
-enum class GrowthRate(val name: String) {
-    FAST("Fast"), MEDIUM_FAST("Medium Fast"), MEDIUM_SLOW("Medium Slow"), SLOW("Slow"),
-    ERRATIC("Erratic"), FLUCTUATING("Fluctuating");
-    fun experienceForLevel(level: Int): Long = when (this) {
-        FAST -> (4 * level * level * level / 5).toLong()
-        MEDIUM_FAST -> (level * level * level).toLong()
-        MEDIUM_SLOW -> (6 * level * level * level / 5 - 15 * level * level + 100 * level - 140).toLong().coerceAtLeast(0)
-        SLOW -> (5 * level * level * level / 4).toLong()
-        ERRATIC -> when { level < 50 -> (level * level * level * (100 - level) / 50).toLong(); level < 68 -> (level * level * level * (150 - level) / 100).toLong(); level < 98 -> (level * level * level * (1911 - 10 * level) / 3 / 500).toLong(); else -> (level * level * level * (160 - level) / 100).toLong() }
-        FLUCTUATING -> when { level < 15 -> (level * level * level * (level + 1) / 3 / 50).toLong(); level < 36 -> (level * level * level * (level + 14) / 50).toLong(); else -> (level * level * level * (level / 2 + 32) / 50).toLong() }
+enum class GrowthRate(val n: String) {
+    FAST("Fast"), MED_FAST("Med Fast"), MED_SLOW("Med Slow"), SLOW("Slow"),
+    ERRATIC("Erratic"), FLUCT("Fluctuating");
+    fun exp(l: Int): Long = when(this) {
+        FAST -> (4 * l * l * l / 5).toLong()
+        MED_FAST -> (l * l * l).toLong()
+        MED_SLOW -> (6 * l * l * l / 5 - 15 * l * l + 100 * l - 140).toLong().coerceAtLeast(0)
+        SLOW -> (5 * l * l * l / 4).toLong()
+        ERRATIC -> when { l < 50 -> (l * l * l * (100 - l) / 50).toLong(); l < 68 -> (l * l * l * (150 - l) / 100).toLong(); l < 98 -> (l * l * l * (1911 - 10 * l) / 3 / 500).toLong(); else -> (l * l * l * (160 - l) / 100).toLong() }
+        FLUCT -> when { l < 15 -> (l * l * l * (l + 1) / 3 / 50).toLong(); l < 36 -> (l * l * l * (l + 14) / 50).toLong(); else -> (l * l * l * (l / 2 + 32) / 50).toLong() }
     }
 }
 
-enum class EggGroup(val name: String) {
-    MONSTER("Monster"), WATER_1("Water 1"), BUG("Bug"), FLYING("Flying"), FIELD("Field"),
-    FAIRY("Fairy"), GRASS("Grass"), HUMAN_LIKE("Human-Like"), WATER_3("Water 3"),
-    MINERAL("Mineral"), AMORPHOUS("Amorphous"), WATER_2("Water 2"), DITTO("Ditto"),
-    DRAGON("Dragon"), NO_EGGS("No Eggs");
-    companion object { fun fromName(name: String): EggGroup = values().find { it.name.lowercase() == name.lowercase() } ?: NO_EGGS }
+enum class EggGroup(val n: String) {
+    MONSTER("Monster"), WATER1("Water 1"), BUG("Bug"), FLYING("Flying"), FIELD("Field"),
+    FAIRY("Fairy"), GRASS("Grass"), HUMAN("Human-Like"), WATER3("Water 3"),
+    MINERAL("Mineral"), AMORPHOUS("Amorphous"), WATER2("Water 2"), DITTO("Ditto"),
+    DRAGON("Dragon"), NONE("No Eggs");
+    companion object { fun parse(s: String) = values().find { it.n.lowercase() == s.lowercase() } ?: NONE }
 }
 
-enum class GenderRatio(val name: String, val femalePercent: Double) {
-    GENDERLESS("Genderless", 0.0), MALE_ONLY("Male Only", 0.0), FEMALE_ONLY("Female Only", 100.0),
-    RATIO_1_7("1:7", 12.5), RATIO_1_3("1:3", 25.0), RATIO_1_1("1:1", 50.0),
-    RATIO_3_1("3:1", 75.0), RATIO_7_1("7:1", 87.5);
-    companion object { fun fromRatio(femalePercent: Int): GenderRatio = when (femalePercent) { -1 -> GENDERLESS; 0 -> MALE_ONLY; 255 -> FEMALE_ONLY; 31 -> RATIO_1_7; 63 -> RATIO_1_3; 127 -> RATIO_1_1; 191 -> RATIO_3_1; 223 -> RATIO_7_1; else -> RATIO_1_1 } }
+enum class GenderRatio(val n: String, val f: Double) {
+    NONE("Genderless", 0.0), MALE("Male", 0.0), FEMALE("Female", 100.0),
+    R1_7("1:7", 12.5), R1_3("1:3", 25.0), R1_1("1:1", 50.0), R3_1("3:1", 75.0), R7_1("7:1", 87.5);
+    companion object { fun parse(p: Int) = when(p) { -1 -> NONE; 0 -> MALE; 255 -> FEMALE; 31 -> R1_7; 63 -> R1_3; 127 -> R1_1; 191 -> R3_1; 223 -> R7_1; else -> R1_1 } }
 }
 
-enum class TowerSize(val gridSize: Int, val footprint: String) { SMALL(1, "1x1"), MEDIUM(1, "1x1"), LARGE(2, "2x2"), HUGE(3, "3x3"); val pixelSize: Int get() = gridSize * 64 }
+enum class TowerSize(val g: Int, val f: String) { SMALL(1,"1x1"), MEDIUM(1,"1x1"), LARGE(2,"2x2"), HUGE(3,"3x3"); val px: Int get() = g * 64 }
+enum class TowerRole(val d: String, val c: Int) { DAMAGE("DPS",-883722), TANK("Tank",-14677309), SUPPORT("Support",-11829840), CONTROL("Control",-6522448), SNIPER("Sniper",-655360), SPLASH("AoE",-16744364), HYBRID("Hybrid",-8884664) }
 
-enum class TowerRole(val description: String, val color: Int) {
-    DAMAGE("High DPS", 0xFFF44336), TANK("High HP/Def", 0xFF2196F3),
-    SUPPORT("Buffs/heals", 0xFF4CAF50), CONTROL("Status/slow", 0xFF9C27B0),
-    SNIPER("Long range", 0xFFFF9800), SPLASH("AoE damage", 0xFF00BCD4), HYBRID("Mixed", 0xFF795548)
-}
 
-@Serializable
-data class FormInfo(
-    val formName: String, val spriteAtlasKey: String, val shinySpriteAtlasKey: String? = null,
-    val types: List<PokemonType>? = null, val baseStats: BaseStats? = null,
-    val abilities: List<AbilitySlot>? = null, val isBattleOnly: Boolean = false,
-    val requiredItemId: Int? = null, val requiredMoveId: Int? = null
-)
 
-@Serializable
-data class GenderDifference(val maleSpriteAtlasKey: String, val femaleSpriteAtlasKey: String)
-
-@Serializable
-data class TowerInstance(
-    val id: String, val species: PokemonSpecies, val formIndex: Int = 0, val level: Int = 1,
-    val ivs: IVs = IVs.ZERO, val evs: EVs = EVs.ZERO, val nature: Nature = Nature.HARDY,
-    val ability: Ability = Abilities.NO_ABILITY, val abilitySlot: Int = 0,
-    val moves: List<MoveSlot> = emptyList(), val experience: Long = 0, val friendship: Int = 0,
-    val isShiny: Boolean = false, val nickname: String? = null, val heldItem: HeldItem? = null,
-    val totalDamageDealt: Long = 0, val totalKills: Int = 0, val wavesSurvived: Int = 0,
-    val placementTime: Long = System.currentTimeMillis()
+@Serializable data class TowerInstance(
+    val id: String, val sp: PokemonSpecies, val fi: Int = 0, val lvl: Int = 1,
+    val ivs: IVs = IVs.ZERO, val evs: EVs = EVs.ZERO, val nat: Nature = Nature.HARDY,
+    val abil: Ability = Abilities.NO_ABILITY, val aslot: Int = 0,
+    val moves: List<MoveSlot> = emptyList(), val exp: Long = 0, val fr: Int = 0,
+    val shiny: Boolean = false, val nick: String? = null, val item: HeldItem? = null,
+    val dmg: Long = 0, val kills: Int = 0, val ws: Int = 0, val pt: Long = System.currentTimeMillis()
 ) {
-    val calculatedStats: CalculatedStats get() = StatCalculator.calculateStats(baseStats = species.baseStats, ivs = ivs, evs = evs, level = level, nature = nature)
-    val maxHP: Int get() = calculatedStats[Stat.HP]
-    val attack: Int get() = calculatedStats[Stat.ATTACK]
-    val specialAttack: Int get() = calculatedStats[Stat.SPECIAL_ATTACK]
-    val defense: Int get() = calculatedStats[Stat.DEFENSE]
-    val specialDefense: Int get() = calculatedStats[Stat.SPECIAL_DEFENSE]
-    val speed: Int get() = calculatedStats[Stat.SPEED]
-    val effectiveAttackSpeed: Float get() = species.attackSpeed * (speed / 100f).coerceIn(0.5f, 3.0f)
-    val effectiveRange: Float get() = species.towerRange
-    val currentTypes: List<PokemonType> get() = species.types
-    val currentAbilities: List<AbilitySlot> get() = species.abilities
-    fun canEvolve(): Boolean = species.evolutionChain.getEvolutionsFrom(species.id).isNotEmpty()
-    fun getPossibleEvolutions(): List<EvolutionLink> = species.evolutionChain.getEvolutionsFrom(species.id)
-    val displayName: String get() = nickname ?: species.name
-    val spriteKey: String get() = if (isShiny) species.shinySpriteAtlasKey ?: species.spriteAtlasKey else species.spriteAtlasKey
+    val calc: CalculatedStats get() = StatCalculator.calc(sp.baseStats, ivs, evs, lvl, nat)
+    val hp: Int get() = calc[Stat.HP]; val atk: Int get() = calc[Stat.ATTACK]; val spa: Int get() = calc[Stat.SPECIAL_ATTACK]; val def: Int get() = calc[Stat.DEFENSE]; val spd: Int get() = calc[Stat.SPECIAL_DEFENSE]; val spe: Int get() = calc[Stat.SPEED]
+    val atkSpd: Float get() = sp.atkSpd * (spe / 100f).coerceIn(0.5f, 3f); val rng: Float get() = sp.range
+    val cTypes: List<PokemonType> get() = sp.types; val cAbils: List<AbilitySlot> get() = sp.abilities
+    fun canEvo() = sp.evo.from(sp.id).isNotEmpty(); fun evos() = sp.evo.from(sp.id)
+    val dn: String get() = nick ?: sp.name; val sk: String get() = if (shiny) sp.shiny ?: sp.sprite else sp.sprite
+    fun hasBurn(): Boolean = false
 }
 
-@Serializable
-data class HeldItem(
-    val id: Int, val name: String, val description: String, val effect: ItemEffect,
-    val parameters: Map<String, Double> = emptyMap(), val isConsumable: Boolean = false, val spriteKey: String = "item_unknown"
-)
+@Serializable data class HeldItem(val id: Int, val n: String, val d: String, val eff: ItemEffect, val p: Map<String,Double> = emptyMap(), val cons: Boolean = false, val sk: String = "item_unk")
+enum class ItemEffect { STAT, TYPE, STATUS_IMM, HEAL, PP, CRIT, SPEED, EVO, BERRY, OTHER }
 
-enum class ItemEffect { STAT_BOOST, TYPE_BOOST, STATUS_IMMUNITY, HEALING, PP_RESTORE, CRIT_BOOST, SPEED_BOOST, EVOLUTION, BERRY, OTHER }
-
-object ExperienceCurve {
-    fun getExpForLevel(growthRate: GrowthRate, level: Int): Long = growthRate.experienceForLevel(level)
-    fun getLevelForExp(growthRate: GrowthRate, exp: Long): Int { var low = 1; var high = 100; while (low <= high) { val mid = (low + high) / 2; val midExp = growthRate.experienceForLevel(mid); if (midExp <= exp) low = mid + 1 else high = mid - 1 }; return high.coerceAtMost(100) }
-    fun getExpToNextLevel(growthRate: GrowthRate, currentLevel: Int): Long = growthRate.experienceForLevel(currentLevel + 1) - growthRate.experienceForLevel(currentLevel)
-}
+object ExpCurve { fun forLvl(g: GrowthRate, l: Int): Long = g.exp(l); fun lvlFor(g: GrowthRate, e: Long): Int { var lo=1; var hi=100; while(lo<=hi){val m=(lo+hi)/2; if(g.exp(m)<=e) lo=m+1 else hi=m-1}; return hi.coerceAtMost(100) }; fun toNext(g: GrowthRate, l: Int): Long = g.exp(l+1)-g.exp(l) }

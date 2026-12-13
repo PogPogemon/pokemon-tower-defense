@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -52,7 +53,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pokemontd.domain.game.DamageNumber
 import com.pokemontd.domain.game.EnemyState
@@ -116,13 +116,13 @@ fun GameScreen(
                 )
             },
             onZoom = { zoomFactor, centerX, centerY ->
+                val oldZoom = cameraZoom
                 val newZoom = (cameraZoom * zoomFactor).coerceIn(0.5f, 2.5f)
-                val zoomRatio = newZoom / cameraZoom
                 cameraZoom = newZoom
-                // Adjust offset to zoom around center point
+                // Adjust offset to zoom around center point - use OLD zoom for calculation
                 cameraOffset = FloatPos(
-                    cameraOffset.x + (centerX / cameraZoom - centerX / newZoom),
-                    cameraOffset.y + (centerY / cameraZoom - centerY / newZoom)
+                    cameraOffset.x + (centerX / oldZoom - centerX / newZoom),
+                    cameraOffset.y + (centerY / oldZoom - centerY / newZoom)
                 )
             }
         )
@@ -903,21 +903,31 @@ fun GameOverOverlay(
                 modifier = Modifier.padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                val textColor = if (isVictory) ComposeColor(0xFFFFFFFF) else ComposeColor(0xFF888888)
+                val textStyle = androidx.compose.ui.text.TextStyle(
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                val text = if (isVictory) "VICTORY!" else "DEFEAT"
                 Text(
-                    text = if (isVictory) "VICTORY!" : "DEFEAT",
-                    style = androidx.compose.material3.MaterialTheme.typography.displaySmall,
-                    color = if (isVictory) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.tertiary
+                    text = text,
+                    style = textStyle,
+                    color = textColor
                 )
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(24.dp))
                 
-                Button(onClick = onRestart, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (isVictory) "Next Level" : "Retry")
-                }
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(12.dp))
-                
-                androidx.compose.material3.OutlinedButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
-                    Text("Main Menu")
-                }
+                // Button(
+                //     onClick = onRestart,
+                //     modifier = Modifier.fillMaxWidth(),
+                //     content = { Text(if (isVictory) "Next Level" : "Retry") }
+                // )
+                // androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(12.dp))
+                // 
+                // OutlinedButton(
+                //     onClick = onExit,
+                //     modifier = Modifier.fillMaxWidth(),
+                //     content = { Text("Main Menu") }
+                // )
             }
         }
     }

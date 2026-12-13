@@ -1,0 +1,46 @@
+# Gradle
+.gradle/
+build/
+*.iml
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Local properties
+local.properties
+
+# Build outputs
+*.apk
+*.aar
+*.ap_
+
+# Generated files
+*.class
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Sync cache
+sync/cache/
+sync/build/
+core/build/
+app/build/
+
+# Data files (generated)
+*.json
+
+# Compiled Python
+__pycache__/
+*.pyc
+
+# Backup files
+*.zip
+*.bak
+
+# Gradle wrapper
+gradle/wrapper/gradle-wrapper.jar

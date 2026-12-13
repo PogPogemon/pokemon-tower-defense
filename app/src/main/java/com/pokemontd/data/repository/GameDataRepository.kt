@@ -3,10 +3,12 @@ package com.pokemontd.data.repository
 import android.content.Context
 import androidx.datastore.preferences.DataStore
 import com.pokemontd.data.pokemon.*
+import com.pokemontd.domain.game.MapData
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.coroutines.tasks.await
 import java.io.InputStreamReader
 
 /**
@@ -39,27 +41,27 @@ class GameDataRepository(private val context: Context) {
 
     suspend fun getSpecies(id: Int): PokemonSpecies? {
         if (_speciesCache != null) return _speciesCache!![id]
-        val list = await getAllSpecies()
+        val list = getAllSpecies()
         return _speciesCache!![id]
     }
 
     suspend fun getSpeciesByName(name: String): PokemonSpecies? {
-        val list = await getAllSpecies()
+        val list = getAllSpecies()
         return list.find { it.name.lowercase() == name.lowercase() }
     }
 
     suspend fun getStarterSpecies(): List<PokemonSpecies> {
-        val list = await getAllSpecies()
-        return list.filter { it.isStarter }
+        val list = getAllSpecies()
+        return list.filter { it.starter }
     }
 
     suspend fun getSpeciesByRarity(rarity: Rarity): List<PokemonSpecies> {
-        val list = await getAllSpecies()
+        val list = getAllSpecies()
         return list.filter { it.rarity == rarity }
     }
 
     suspend fun getUnlockedSpecies(unlockedIds: Set<Int>): List<PokemonSpecies> {
-        val list = await getAllSpecies()
+        val list = getAllSpecies()
         return list.filter { it.id in unlockedIds }
     }
 
@@ -78,17 +80,17 @@ class GameDataRepository(private val context: Context) {
 
     suspend fun getMove(id: Int): Move? {
         if (_movesCache != null) return _movesCache!![id]
-        val list = await getAllMoves()
+        val list = getAllMoves()
         return _movesCache!![id]
     }
 
     suspend fun getMovesByType(type: PokemonType): List<Move> {
-        val list = await getAllMoves()
+        val list = getAllMoves()
         return list.filter { it.type == type }
     }
 
     suspend fun getMovesByCategory(category: MoveCategory): List<Move> {
-        val list = await getAllMoves()
+        val list = getAllMoves()
         return list.filter { it.category == category }
     }
 
@@ -107,12 +109,12 @@ class GameDataRepository(private val context: Context) {
 
     suspend fun getAbility(id: Int): Ability {
         if (_abilitiesCache != null) return _abilitiesCache!![id] ?: Abilities.NO_ABILITY
-        val list = await getAllAbilities()
+        val list = getAllAbilities()
         return _abilitiesCache!![id] ?: Abilities.NO_ABILITY
     }
 
     suspend fun getAbility(name: String): Ability {
-        val list = await getAllAbilities()
+        val list = getAllAbilities()
         return list.find { it.name == name } ?: Abilities.NO_ABILITY
     }
 
@@ -121,7 +123,7 @@ class GameDataRepository(private val context: Context) {
     // ========================================================================
 
     suspend fun getTypeChart(): Map<String, Map<String, Double>> {
-        return loadJsonMap("data/type_chart.json")
+        return loadJsonMapString("data/type_chart.json")
     }
 
     // ========================================================================
@@ -133,21 +135,20 @@ class GameDataRepository(private val context: Context) {
     suspend fun getAllEvolutionChains(): List<EvolutionChain> {
         if (_evolutionChainsCache != null) return _evolutionChainsCache!!.values.toList()
         val list = loadJsonArray<EvolutionChain>("data/evolution_chains.json")
-        _evolutionChainsCache = list.associateBy { it.baseSpeciesId }
+        _evolutionChainsCache = list.associateBy { it.base }
         return list
     }
 
     suspend fun getEvolutionChain(baseSpeciesId: Int): EvolutionChain? {
         if (_evolutionChainsCache != null) return _evolutionChainsCache!![baseSpeciesId]
-        val list = await getAllEvolutionChains()
+        val list = getAllEvolutionChains()
         return _evolutionChainsCache!![baseSpeciesId]
     }
 
     suspend fun getEvolutionsFrom(speciesId: Int): List<EvolutionLink> {
-        // Find chain containing this species
-        val chains = await getAllEvolutionChains()
+        val chains = getAllEvolutionChains()
         for (chain in chains) {
-            val links = chain.getEvolutionsFrom(speciesId)
+            val links = chain.from(speciesId)
             if (links.isNotEmpty()) return links
         }
         return emptyList()
@@ -161,7 +162,7 @@ class GameDataRepository(private val context: Context) {
 
     suspend fun getLearnset(speciesId: Int): Learnset? {
         if (_learnsetsCache != null) return _learnsetsCache!![speciesId]
-        val map = loadJsonMap<Learnset>("data/learnsets.json")
+        val map = loadJsonMapLearnset("data/learnsets.json")
         _learnsetsCache = map.mapKeys { it.key.toIntOrNull() ?: 0 }
         return _learnsetsCache!![speciesId]
     }
@@ -175,7 +176,7 @@ class GameDataRepository(private val context: Context) {
     }
 
     suspend fun getLevel(levelId: String): MapData? {
-        val levels = await getCampaignLevels()
+        val levels = getCampaignLevels()
         return levels.find { it.id == levelId }
     }
 
@@ -184,7 +185,7 @@ class GameDataRepository(private val context: Context) {
     // ========================================================================
 
     suspend fun getSpriteAtlasManifest(): SpriteAtlasManifest {
-        return loadJson<SpriteAtlasManifest>("assets/sprites/manifest.json")
+        return loadJson<SpriteAtlasManifest>("sprites/manifest.json")
     }
 
     // ========================================================================
@@ -192,7 +193,7 @@ class GameDataRepository(private val context: Context) {
     // ========================================================================
 
     private suspend fun <T> loadJsonArray(filename: String): List<T> {
-        return withContext(kotlinx.coroutines.Dispatchers.IO) {
+        return withContext(Dispatchers.IO) {
             context.assets.open(filename).use { inputStream ->
                 json.decodeFromJsonElement(InputStreamReader(inputStream)).jsonArray
                     .map { json.decodeFromJsonElement<T>(it) }
@@ -201,15 +202,15 @@ class GameDataRepository(private val context: Context) {
     }
 
     private suspend fun <T> loadJson(filename: String): T {
-        return withContext(kotlinx.coroutines.Dispatchers.IO) {
+        return withContext(Dispatchers.IO) {
             context.assets.open(filename).use { inputStream ->
                 json.decodeFromJsonElement(InputStreamReader(inputStream)).let { json.decodeFromJsonElement<T>(it) }
             }
         }
     }
 
-    private suspend fun loadJsonMap(filename: String): Map<String, Map<String, Double>> {
-        return withContext(kotlinx.coroutines.Dispatchers.IO) {
+    private suspend fun loadJsonMapString(filename: String): Map<String, Map<String, Double>> {
+        return withContext(Dispatchers.IO) {
             context.assets.open(filename).use { inputStream ->
                 json.decodeFromJsonElement(InputStreamReader(inputStream)).jsonObject
                     .mapValues { (_, element) ->
@@ -220,10 +221,19 @@ class GameDataRepository(private val context: Context) {
     }
 
     private suspend fun <T> loadJsonMap(filename: String): Map<String, T> {
-        return withContext(kotlinx.coroutines.Dispatchers.IO) {
+        return withContext(Dispatchers.IO) {
             context.assets.open(filename).use { inputStream ->
                 json.decodeFromJsonElement(InputStreamReader(inputStream)).jsonObject
                     .mapValues { (_, element) -> json.decodeFromJsonElement<T>(element) }
+            }
+        }
+    }
+
+    private suspend fun loadJsonMapLearnset(filename: String): Map<String, Learnset> {
+        return withContext(Dispatchers.IO) {
+            context.assets.open(filename).use { inputStream ->
+                json.decodeFromJsonElement(InputStreamReader(inputStream)).jsonObject
+                    .mapValues { (_, element) -> json.decodeFromJsonElement<Learnset>(element) }
             }
         }
     }
