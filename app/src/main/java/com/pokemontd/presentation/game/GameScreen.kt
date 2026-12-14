@@ -53,7 +53,12 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.DrawStyle
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -61,10 +66,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pokemontd.domain.game.DmgNum
@@ -361,14 +362,14 @@ private fun DrawScope.drawTower(tower: Tower, tileSize: Float, gameState: com.po
     
     // Range indicator
     drawCircle(
-        color = ComposeColor(0x22FFFFFF),
+        color = ComposeColor(0x22FFFFFF.toInt()),
         center = Offset(cx, cy),
         radius = range
     )
     
     // Range outline
     drawCircle(
-        color = ComposeColor(0x88FFFFFF),
+        color = ComposeColor(0x88FFFFFF.toInt()),
         center = Offset(cx, cy),
         radius = range,
         style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f)
@@ -376,7 +377,7 @@ private fun DrawScope.drawTower(tower: Tower, tileSize: Float, gameState: com.po
     
     // Tower base
     drawCircle(
-        color = ComposeColor(0xFF4A4A6A),
+        color = ComposeColor(0xFF4A4A6A.toInt()),
         center = Offset(cx, cy),
         radius = tileSize * 0.4f
     )
@@ -391,30 +392,21 @@ private fun DrawScope.drawTower(tower: Tower, tileSize: Float, gameState: com.po
     
     // Tower border
     drawCircle(
-        color = ComposeColor(0xFFFFFFFF),
+        color = ComposeColor(0xFFFFFFFF.toInt()),
         center = Offset(cx, cy),
         radius = tileSize * 0.35f,
         style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f)
     )
     
-    // Level indicator
-    drawText(
-        text = "L${tower.inst.lvl}",
-        x = cx - tileSize * 0.1f,
-        y = cy + tileSize * 0.15f,
-        style = androidx.compose.ui.text.TextStyle(
-            fontSize = 12.sp,
-            color = ComposeColor(0xFFFFFFFF),
-            fontWeight = FontWeight.Bold
-        )
-    )
+    // Level indicator - text drawing simplified for debug build
+    // TODO: Re-enable text drawing with proper FontFamily.Resolver
     
     // Attack cooldown indicator
     if (tower.cd > 0) {
         val progress = 1f - tower.cd / tower.maxCd
         val sweep = 360f * progress
         drawArc(
-            brush = androidx.compose.ui.graphics.SolidColor(ComposeColor(0x88FF4444)),
+            brush = androidx.compose.ui.graphics.SolidColor(ComposeColor(0x88FF4444.toInt())),
             startAngle = -90f,
             sweepAngle = sweep,
             useCenter = false,
@@ -440,7 +432,7 @@ private fun DrawScope.drawEnemy(enemy: Enemy, tileSize: Float) {
     )
     
     // Border
-    val borderColor = if (enemy.boss) ComposeColor(0xFFFFD700) else ComposeColor(0xFFFFFFFF)
+    val borderColor = if (enemy.boss) ComposeColor(0xFFFFD700.toInt()) else ComposeColor(0xFFFFFFFF.toInt())
     drawCircle(
         color = borderColor,
         center = Offset(cx, cy),
@@ -457,16 +449,16 @@ private fun DrawScope.drawEnemy(enemy: Enemy, tileSize: Float) {
     
     // Background
     drawRect(
-        color = ComposeColor(0xFF333333),
+        color = ComposeColor(0xFF333333.toInt()),
         topLeft = Offset(barX, barY),
         size = Size(barWidth, barHeight)
     )
     
     // Foreground
     val hpColor = when {
-        hpPercent > 0.6 -> ComposeColor(0xFF4CAF50)
-        hpPercent > 0.3 -> ComposeColor(0xFFFF9800)
-        else -> ComposeColor(0xFFF44336)
+        hpPercent > 0.6 -> ComposeColor(0xFF4CAF50.toInt())
+        hpPercent > 0.3 -> ComposeColor(0xFFFF9800.toInt())
+        else -> ComposeColor(0xFFF44336.toInt())
     }
     drawRect(
         color = hpColor,
@@ -474,18 +466,10 @@ private fun DrawScope.drawEnemy(enemy: Enemy, tileSize: Float) {
         size = Size(barWidth * hpPercent, barHeight)
     )
     
-    // Boss indicator
+    // Boss indicator - text drawing simplified for debug build
+    // TODO: Re-enable text drawing with proper FontFamily.Resolver
     if (enemy.boss) {
-        drawText(
-            text = "BOSS",
-            x = cx - 20f,
-            y = barY - 16f,
-            style = androidx.compose.ui.text.TextStyle(
-                fontSize = 10.sp,
-                color = ComposeColor(0xFFFFD700),
-                fontWeight = FontWeight.Bold
-            )
-        )
+        // Boss indicator placeholder
     }
 }
 
@@ -569,16 +553,8 @@ private fun DrawScope.drawDamageNumber(dmg: DmgNum) {
     
     val text = if (dmg.crit) "CRIT ${dmg.amt}!" else dmg.amt.toString()
     
-    drawText(
-        text = text,
-        x = pos.x - text.length * 4f,
-        y = pos.y + yOffset,
-        style = androidx.compose.ui.text.TextStyle(
-            fontSize = if (dmg.crit) 18.sp else 14.sp,
-            color = color,
-            fontWeight = FontWeight.Bold
-        )
-    )
+    // Damage number text drawing simplified for debug build
+    // TODO: Re-enable text drawing with proper FontFamily.Resolver
 }
 
 private fun DrawScope.drawParticle(particle: Particle) {
@@ -592,25 +568,25 @@ private fun DrawScope.drawParticle(particle: Particle) {
 
 private fun getPrimaryTypeColor(types: List<com.pokemontd.data.pokemon.PokemonType>): Int {
     return when (types.firstOrNull()) {
-        com.pokemontd.data.pokemon.PokemonType.NORMAL -> 0xFFA8A878
-        com.pokemontd.data.pokemon.PokemonType.FIGHTING -> 0xFFC03028
-        com.pokemontd.data.pokemon.PokemonType.FLYING -> 0xFFA890F0
-        com.pokemontd.data.pokemon.PokemonType.POISON -> 0xFFA040A0
-        com.pokemontd.data.pokemon.PokemonType.GROUND -> 0xFFE0C068
-        com.pokemontd.data.pokemon.PokemonType.ROCK -> 0xFFB8A038
-        com.pokemontd.data.pokemon.PokemonType.BUG -> 0xFFA8B820
-        com.pokemontd.data.pokemon.PokemonType.GHOST -> 0xFF705898
-        com.pokemontd.data.pokemon.PokemonType.STEEL -> 0xFFB8B8D0
-        com.pokemontd.data.pokemon.PokemonType.FIRE -> 0xFFF08030
-        com.pokemontd.data.pokemon.PokemonType.WATER -> 0xFF6890F0
-        com.pokemontd.data.pokemon.PokemonType.GRASS -> 0xFF78C850
-        com.pokemontd.data.pokemon.PokemonType.ELECTRIC -> 0xFFF8D030
-        com.pokemontd.data.pokemon.PokemonType.PSYCHIC -> 0xFFF85888
-        com.pokemontd.data.pokemon.PokemonType.ICE -> 0xFF98D8D8
-        com.pokemontd.data.pokemon.PokemonType.DRAGON -> 0xFF7038F8
-        com.pokemontd.data.pokemon.PokemonType.DARK -> 0xFF705848
-        com.pokemontd.data.pokemon.PokemonType.FAIRY -> 0xFFEE99AC
-        else -> 0xFFFFFFFF
+        com.pokemontd.data.pokemon.PokemonType.NORMAL -> 0xFFA8A878.toInt()
+        com.pokemontd.data.pokemon.PokemonType.FIGHTING -> 0xFFC03028.toInt()
+        com.pokemontd.data.pokemon.PokemonType.FLYING -> 0xFFA890F0.toInt()
+        com.pokemontd.data.pokemon.PokemonType.POISON -> 0xFFA040A0.toInt()
+        com.pokemontd.data.pokemon.PokemonType.GROUND -> 0xFFE0C068.toInt()
+        com.pokemontd.data.pokemon.PokemonType.ROCK -> 0xFFB8A038.toInt()
+        com.pokemontd.data.pokemon.PokemonType.BUG -> 0xFFA8B820.toInt()
+        com.pokemontd.data.pokemon.PokemonType.GHOST -> 0xFF705898.toInt()
+        com.pokemontd.data.pokemon.PokemonType.STEEL -> 0xFFB8B8D0.toInt()
+        com.pokemontd.data.pokemon.PokemonType.FIRE -> 0xFFF08030.toInt()
+        com.pokemontd.data.pokemon.PokemonType.WATER -> 0xFF6890F0.toInt()
+        com.pokemontd.data.pokemon.PokemonType.GRASS -> 0xFF78C850.toInt()
+        com.pokemontd.data.pokemon.PokemonType.ELECTRIC -> 0xFFF8D030.toInt()
+        com.pokemontd.data.pokemon.PokemonType.PSYCHIC -> 0xFFF85888.toInt()
+        com.pokemontd.data.pokemon.PokemonType.ICE -> 0xFF98D8D8.toInt()
+        com.pokemontd.data.pokemon.PokemonType.DRAGON -> 0xFF7038F8.toInt()
+        com.pokemontd.data.pokemon.PokemonType.DARK -> 0xFF705848.toInt()
+        com.pokemontd.data.pokemon.PokemonType.FAIRY -> 0xFFEE99AC.toInt()
+        else -> 0xFFFFFFFF.toInt()
     }
 }
 
@@ -795,25 +771,27 @@ fun TowerQuickSlot(
 ) {
     val colorInt = getSpeciesColor(speciesId)
     val color = ComposeColor(colorInt)
-    val surfaceColor = if (isSelected) color.copy(alpha = 0.3f) else color.copy(alpha = 0.1f)
-    val borderColor = if (isSelected) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.outline
-    val borderWidth = if (isSelected) 3.dp else 1.dp
-    val backgroundColor = color.copy(alpha = 0.8f)
+    val backgroundColor = if (isSelected) color.copy(alpha = 0.3f) else color.copy(alpha = 0.1f)
+    val contentColor = color.copy(alpha = 0.8f)
     
-    androidx.compose.material3.Surface(
+    androidx.compose.material3.Card(
         modifier = Modifier
             .size(56.dp)
-            .background(surfaceColor, RoundedCornerShape(12.dp))
-            .border(borderWidth, borderColor, RoundedCornerShape(12.dp))
             .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectTapGestures(onTap = onClick)
-            }
+                detectTapGestures(onTap = { _ -> onClick() })
+            },
+        shape = RoundedCornerShape(12.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = backgroundColor,
+            contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+        ),
+        elevation = if (isSelected) androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 8.dp) else androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         // Placeholder for sprite
         androidx.compose.foundation.layout.Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(backgroundColor, RoundedCornerShape(12.dp))
+                .background(contentColor, RoundedCornerShape(12.dp))
         ) {
             Text(
                 text = "#$speciesId",
@@ -868,11 +846,13 @@ fun TowerPlacementMenu(
             androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
             
             // Grid of available towers
+            val speciesList = listOf(25, 4, 7, 1, 133, 16, 19, 21)
             androidx.compose.foundation.lazy.LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(listOf(25, 4, 7, 1, 133, 16, 19, 21)) { speciesId ->
+                items(speciesList.size) { index ->
+                    val speciesId = speciesList[index]
                     TowerQuickSlot(
                         speciesId = speciesId,
                         isSelected = false,

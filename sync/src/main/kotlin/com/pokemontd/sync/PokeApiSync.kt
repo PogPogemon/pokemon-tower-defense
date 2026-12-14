@@ -38,7 +38,7 @@ data class PokeApiResourceList(
 
 @Serializable
 data class PokeApiNamedResource(
-    val name: String,
+    val name: String? = null,
     val url: String
 )
 
@@ -87,7 +87,7 @@ data class PokeApiName(
 data class PokeApiFlavorText(
     val flavor_text: String,
     val language: PokeApiNamedResource,
-    val version: PokeApiNamedResource
+    val version: PokeApiNamedResource? = null
 )
 
 @Serializable
@@ -1094,8 +1094,8 @@ class PokeApiSync(
         val shortDescription = effectEntry?.short_effect ?: flavorEntry?.flavor_text?.take(100) ?: ""
         
         val type = TypeMapper.fromPokeApiUrl(api.type.url) ?: PokemonType.NORMAL
-        val category = MoveCategoryMapper.fromPokeApiName(api.damage_class.name)
-        val target = MoveTargetMapper.fromPokeApiName(api.target.name)
+        val category = MoveCategoryMapper.fromPokeApiName(api.damage_class.name ?: "")
+        val target = MoveTargetMapper.fromPokeApiName(api.target.name ?: "")
         
         val flags = parseMoveFlags(api)
         val effects = parseMoveEffects(api, description, flags)
@@ -1162,7 +1162,7 @@ class PokeApiSync(
         // Stat changes from meta
         if (api.meta != null) {
             api.stat_changes.forEach { change ->
-                val stat = mapStatName(change.stat.name)
+                val stat = mapStatName(change.stat.name ?: "")
                 val target = if (change.change > 0) StatStageTarget.USER else StatStageTarget.TARGET
                 effects += StatStageChange(chance, target, stat, change.change)
             }
@@ -1449,8 +1449,8 @@ class PokeApiSync(
             weight = pokemon.weight / 10.0f,
             baseExp = pokemon.base_experience,
             baseFriend = species.base_happiness,
-            growth = GrowthRateMapper.fromPokeApiName(species.growth_rate.name),
-            eggs = species.egg_groups.map { EggGroupMapper.fromPokeApiName(it.name) }.distinct(),
+            growth = GrowthRateMapper.fromPokeApiName(species.growth_rate.name ?: ""),
+            eggs = species.egg_groups.map { EggGroupMapper.fromPokeApiName(it.name ?: "") }.distinct(),
             gender = GenderRatioMapper.fromPokeApiGenderRate(species.gender_rate),
             catchRate = species.capture_rate,
             hatch = species.hatch_counter,
@@ -1487,7 +1487,7 @@ class PokeApiSync(
                 val genId = extractIdFromUrl(detail.version_group.url) ?: 1
                 if (genId > 3) continue
                 
-                val method = LearnMethodMapper.fromPokeApiName(detail.move_learn_method.name)
+                val method = LearnMethodMapper.fromPokeApiName(detail.move_learn_method.name ?: "")
                 val level = if (method == LearnMethod.LEVEL_UP) detail.level_learned_at else null
                 
                 entries += LearnsetEntry(
@@ -1516,7 +1516,7 @@ class PokeApiSync(
             
             if (fromId != null) {
                 for (detail in link.evolution_details) {
-                    val trigger = EvolutionTriggerMapper.fromPokeApiName(detail.trigger.name)
+                    val trigger = EvolutionTriggerMapper.fromPokeApiName(detail.trigger.name ?: "")
                     val triggerValue: String? = detail.min_level?.toString() 
                         ?: detail.item?.name?.replace("-", "_")
                         ?: detail.held_item?.name?.replace("-", "_")
