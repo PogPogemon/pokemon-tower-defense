@@ -54,6 +54,9 @@ import androidx.compose.ui.graphics.drawscope.DrawStyle
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -196,6 +199,9 @@ fun GameCanvas(
     onPan: (Float, Float) -> Unit,
     onZoom: (Float, Float, Float) -> Unit
 ) {
+    // Create TextMeasurer for drawing text in Canvas
+    val textMeasurer = rememberTextMeasurer()
+    
     Canvas(
         modifier = modifier
             .fillMaxSize()
@@ -249,12 +255,12 @@ fun GameCanvas(
                 
                 // Draw towers
                 gameState.tw.values.forEach { tower ->
-                    drawTower(tower, tileSize, gameState)
+                    drawTower(tower, tileSize, gameState, textMeasurer)
                 }
                 
                 // Draw enemies
                 gameState.en.values.forEach { enemy ->
-                    drawEnemy(enemy, tileSize)
+                    drawEnemy(enemy, tileSize, textMeasurer)
                 }
                 
                 // Draw projectiles
@@ -264,7 +270,7 @@ fun GameCanvas(
                 
                 // Draw damage numbers
                 gameState.dmgNums.forEach { dmg ->
-                    drawDamageNumber(dmg)
+                    drawDamageNumber(dmg, textMeasurer)
                 }
                 
                 // Draw particles
@@ -354,7 +360,7 @@ private fun DrawScope.drawBuildableTiles(map: MapData, tileSize: Float) {
     }
 }
 
-private fun DrawScope.drawTower(tower: Tower, tileSize: Float, gameState: com.pokemontd.domain.game.GameState) {
+private fun DrawScope.drawTower(tower: Tower, tileSize: Float, gameState: com.pokemontd.domain.game.GameState, textMeasurer: TextMeasurer) {
     val pos = tower.pp
     val cx = pos.x
     val cy = pos.y
@@ -398,8 +404,13 @@ private fun DrawScope.drawTower(tower: Tower, tileSize: Float, gameState: com.po
         style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f)
     )
     
-    // Level indicator - text drawing simplified for debug build
-    // TODO: Re-enable text drawing with proper FontFamily.Resolver
+    // Level indicator
+    val levelTextLayout = textMeasurer.measure("L${tower.inst.lvl}", TextStyle(
+        fontSize = 12.sp,
+        color = ComposeColor(0xFFFFFFFF.toInt()),
+        fontWeight = FontWeight.Bold
+    ))
+    drawText(levelTextLayout, topLeft = Offset(cx - tileSize * 0.1f, cy + tileSize * 0.15f))
     
     // Attack cooldown indicator
     if (tower.cd > 0) {
@@ -417,7 +428,7 @@ private fun DrawScope.drawTower(tower: Tower, tileSize: Float, gameState: com.po
     }
 }
 
-private fun DrawScope.drawEnemy(enemy: Enemy, tileSize: Float) {
+private fun DrawScope.drawEnemy(enemy: Enemy, tileSize: Float, textMeasurer: TextMeasurer) {
     val pos = enemy.pos
     val cx = pos.x
     val cy = pos.y
@@ -466,10 +477,14 @@ private fun DrawScope.drawEnemy(enemy: Enemy, tileSize: Float) {
         size = Size(barWidth * hpPercent, barHeight)
     )
     
-    // Boss indicator - text drawing simplified for debug build
-    // TODO: Re-enable text drawing with proper FontFamily.Resolver
+    // Boss indicator
     if (enemy.boss) {
-        // Boss indicator placeholder
+        val bossTextLayout = textMeasurer.measure("BOSS", TextStyle(
+            fontSize = 10.sp,
+            color = ComposeColor(0xFFFFD700.toInt()),
+            fontWeight = FontWeight.Bold
+        ))
+        drawText(bossTextLayout, topLeft = Offset(cx - 20f, barY - 16f))
     }
 }
 
@@ -536,7 +551,7 @@ private fun DrawScope.drawProjectile(projectile: Projectile) {
     )
 }
 
-private fun DrawScope.drawDamageNumber(dmg: DmgNum) {
+private fun DrawScope.drawDamageNumber(dmg: DmgNum, textMeasurer: TextMeasurer) {
     val pos = dmg.pos
     val alpha = (1f - dmg.life / dmg.maxL).coerceIn(0f, 1f)
     val yOffset = -dmg.life * 30f
@@ -553,8 +568,12 @@ private fun DrawScope.drawDamageNumber(dmg: DmgNum) {
     
     val text = if (dmg.crit) "CRIT ${dmg.amt}!" else dmg.amt.toString()
     
-    // Damage number text drawing simplified for debug build
-    // TODO: Re-enable text drawing with proper FontFamily.Resolver
+    val textLayout = textMeasurer.measure(text, TextStyle(
+        fontSize = if (dmg.crit) 18.sp else 14.sp,
+        color = color,
+        fontWeight = FontWeight.Bold
+    ))
+    drawText(textLayout, topLeft = Offset(pos.x, pos.y + yOffset))
 }
 
 private fun DrawScope.drawParticle(particle: Particle) {

@@ -503,7 +503,12 @@ object TypeMapper {
     private val typeMap = PokemonType.values().associateBy { it.name.lowercase() }
     
     fun fromPokeApiName(name: String): PokemonType? {
-        return typeMap[name.lowercase()]
+        val lower = name.lowercase()
+        val result = typeMap[lower]
+        if (result == null) {
+            println("⚠️ Unknown PokemonType: '$name' (lowercase: '$lower'), returning null")
+        }
+        return result
     }
     
     fun fromPokeApiUrl(url: String): PokemonType? {
@@ -523,7 +528,11 @@ object GrowthRateMapper {
     )
     
     fun fromPokeApiName(name: String): GrowthRate {
-        return map[name.lowercase()] ?: GrowthRate.MED_FAST
+        val lower = name.lowercase()
+        return map[lower] ?: run {
+            println("⚠️ Unknown GrowthRate: '$name' (lowercase: '$lower'), defaulting to MED_FAST")
+            GrowthRate.MED_FAST
+        }
     }
 }
 
@@ -531,7 +540,11 @@ object EggGroupMapper {
     private val map = EggGroup.values().associateBy { it.n.lowercase().replace("_", "-") }
     
     fun fromPokeApiName(name: String): EggGroup {
-        return map[name.lowercase()] ?: EggGroup.NONE
+        val lower = name.lowercase()
+        return map[lower] ?: run {
+            println("⚠️ Unknown EggGroup: '$name' (lowercase: '$lower'), defaulting to NONE")
+            EggGroup.NONE
+        }
     }
 }
 
@@ -557,7 +570,10 @@ object MoveCategoryMapper {
             "physical" -> MoveCategory.PHYSICAL
             "special" -> MoveCategory.SPECIAL
             "status" -> MoveCategory.STATUS
-            else -> MoveCategory.STATUS
+            else -> {
+                println("⚠️ Unknown MoveCategory: '$name', defaulting to STATUS")
+                MoveCategory.STATUS
+            }
         }
     }
 }
@@ -573,7 +589,10 @@ object MoveTargetMapper {
             "random-opponent" -> MoveTarget.RANDOM_OPPONENT
             "all-allies" -> MoveTarget.ALL_ALLIES
             "ally" -> MoveTarget.ALLY
-            else -> MoveTarget.SELECTED_POKEMON_ME_FIRST
+            else -> {
+                println("⚠️ Unknown MoveTarget: '$name', defaulting to SELECTED_POKEMON_ME_FIRST")
+                MoveTarget.SELECTED_POKEMON_ME_FIRST
+            }
         }
     }
 }
@@ -588,14 +607,21 @@ object LearnMethodMapper {
             "evolution" -> LearnMethod.EVOLUTION
             "event" -> LearnMethod.EVENT
             "pre-evolution" -> LearnMethod.PRE_EVOLUTION
-            else -> LearnMethod.LEVEL_UP
+            else -> {
+                println("⚠️ Unknown LearnMethod: '$name', defaulting to LEVEL_UP")
+                LearnMethod.LEVEL_UP
+            }
         }
     }
 }
 
 object EvolutionTriggerMapper {
     fun fromPokeApiName(name: String): EvolutionTrigger {
-        return EvolutionTrigger.parse(name)
+        val parsed = EvolutionTrigger.parse(name)
+        if (parsed == EvolutionTrigger.OTHER && name != "other") {
+            println("⚠️ Unknown EvolutionTrigger: '$name', parsed as OTHER")
+        }
+        return parsed
     }
 }
 
