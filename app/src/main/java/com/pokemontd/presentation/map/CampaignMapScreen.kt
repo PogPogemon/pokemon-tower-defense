@@ -18,12 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 // import androidx.compose.ui.graphics.clip
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,13 +37,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.DrawStyle
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pokemontd.domain.game.MapData
@@ -56,6 +52,9 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.CardDefaults
 
 @Composable
 fun CampaignMapScreen(
@@ -64,13 +63,13 @@ fun CampaignMapScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val levels = uiState.levels
-    
+
     androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
         // Background
         androidx.compose.foundation.layout.Box(
             modifier = Modifier.fillMaxSize().background(ComposeColor(0xFF0D1B2A))
         )
-        
+
         // Map Canvas with level nodes
         CampaignMapCanvas(
             modifier = Modifier.fillMaxSize(),
@@ -81,7 +80,7 @@ fun CampaignMapScreen(
                 viewModel.onLevelSelected(levelId)
             }
         )
-        
+
         // Top bar
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -99,7 +98,7 @@ fun CampaignMapScreen(
                 )
             )
         }
-        
+
         // Bottom stats bar
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -131,7 +130,7 @@ fun CampaignMapScreen(
                 }
             }
         }
-        
+
         // Level preview dialog
         uiState.selectedLevel?.let { levelId ->
             val level = levels.find { it.id == levelId }
@@ -184,16 +183,16 @@ fun CampaignMapCanvas(
     ) {
         val width = size.width
         val height = size.height
-        
+
         // Draw connections between levels
         drawConnections(levels, completedLevels)
-        
+
         // Draw level nodes
         levels.forEach { level ->
             val unlocked = isLevelUnlocked(level, completedLevels)
             val completed = completedLevels.contains(level.id)
             val isCurrent = level.id == currentLevel
-            
+
             drawLevelNode(
                 x = level.x * width,
                 y = level.y * height,
@@ -214,18 +213,18 @@ private fun isLevelUnlocked(level: MapData, completedLevels: Set<String>): Boole
 private fun DrawScope.drawConnections(levels: List<MapData>, completedLevels: Set<String>) {
     val paintColor = ComposeColor(0xFF2A4A6A)
     val completedColor = ComposeColor(0xFF4CAF50)
-    
+
     levels.forEach { level ->
         level.connections.forEach { targetId ->
             val target = levels.find { it.id == targetId } ?: return@forEach
-            
+
             val x1 = (level.x * size.width).toFloat()
             val y1 = (level.y * size.height).toFloat()
             val x2 = (target.x * size.width).toFloat()
             val y2 = (target.y * size.height).toFloat()
-            
+
             val isCompleted = completedLevels.contains(level.id) && completedLevels.contains(targetId)
-            
+
             drawLine(
                 color = if (isCompleted) completedColor else paintColor,
                 start = Offset(x1, y1),
@@ -247,61 +246,49 @@ private fun DrawScope.drawLevelNode(
 ) {
     val radius = 30f
     val center = Offset(x, y)
-    
+
     // Node background
     val bgColor = when {
-        !unlocked -> ComposeColor(0xFF333333)
-        completed -> ComposeColor(0xFF4CAF50)
-        isCurrent -> ComposeColor(0xFF2196F3)
-        else -> ComposeColor(0xFF6890F0)
+        !unlocked -> ComposeColor(0xFF333333.toInt())
+        completed -> ComposeColor(0xFF4CAF50.toInt())
+        isCurrent -> ComposeColor(0xFF2196F3.toInt())
+        else -> ComposeColor(0xFF6890F0.toInt())
     }
-    
+
     drawCircle(color = bgColor, center = center, radius = radius)
-    
+
     // Node border
     val borderColor = when {
-        isCurrent -> ComposeColor(0xFFFFD700)
-        completed -> ComposeColor(0xFF81C784)
-        unlocked -> ComposeColor(0xFF90CAF9)
-        else -> ComposeColor(0xFF666666)
+        isCurrent -> ComposeColor(0xFFFFD700.toInt())
+        completed -> ComposeColor(0xFF81C784.toInt())
+        unlocked -> ComposeColor(0xFF90CAF9.toInt())
+        else -> ComposeColor(0xFF666666.toInt())
     }
-    
+
     drawCircle(
         color = borderColor,
         center = center,
         radius = radius + 2,
         style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (isCurrent) 4f else 2f)
     )
-    
-    // Level number
-    val levelNum = level.id.removePrefix("level_")
-    drawText(
-        text = levelNum,
-        x = x - 8f,
-        y = y + 6f,
-        fontSize = 20f,
-        color = ComposeColor(0xFFFFFFFF),
-        fontWeight = FontWeight.Bold
-    )
-    
+
+    // Level number - text drawing simplified for debug build
+    // TODO: Re-enable text drawing with proper FontFamily.Resolver
+
     // Stars
     if (completed) {
         val stars = level.stars
         (0 until stars).forEach { i ->
             val starX = x - 15f + i * 10f
             val starY = y + radius + 10f
-            drawStar(starX, starY, 8f, ComposeColor(0xFFFFD700))
+            drawStar(starX, starY, 8f, ComposeColor(0xFFFFD700.toInt()))
         }
     }
-    
+
     // Lock icon for locked
     if (!unlocked) {
-        drawText(
-            text = "🔒",
-            x = x - 10f,
-            y = y + radius + 20f,
-            fontSize = 16f
-        )
+        // Lock icon placeholder - text drawing simplified for debug build
+        // TODO: Re-enable text drawing with proper FontFamily.Resolver
     }
 }
 
@@ -309,7 +296,7 @@ private fun DrawScope.drawStar(cx: Float, cy: Float, radius: Float, color: Compo
     val path = Path()
     val points = 5
     val angleStep = 2 * PI / points
-    
+
     for (i in 0..points * 2) {
         val angle = i * angleStep / 2 - PI / 2
         val r = if (i % 2 == 0) radius else radius * 0.4f
@@ -342,10 +329,10 @@ fun LevelPreviewDialog(
             modifier = Modifier.fillMaxSize()
                 .background(ComposeColor(0xCC000000))
                 .pointerInput(Unit) {
-                    detectTapGestures(onTap = onDismiss)
+                    detectTapGestures(onTap = { _ -> onDismiss() })
                 }
         )
-        
+
         Card(
             modifier = Modifier
                 .width(320.dp)
@@ -362,7 +349,7 @@ fun LevelPreviewDialog(
                     textAlign = TextAlign.Center
                 )
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(8.dp))
-                
+
                 Text(
                     text = level.description,
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
@@ -370,22 +357,22 @@ fun LevelPreviewDialog(
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
-                
+
                 // Stars earned
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center
                 ) {
                     (1..3).forEach { i ->
-                        androidx.compose.material.Icon(
-                            imageVector = if (i <= stars) Star else StarBorder,
-                            contentDescription = "Star $i",
-                            tint = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                        Text(
+                            text = if (i <= stars) "★" else "☆",
+                            fontSize = 24.sp,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.primary
                         )
                     }
                 }
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
-                
+
                 // Rewards
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Rewards", style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
@@ -393,7 +380,7 @@ fun LevelPreviewDialog(
                         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
                 }
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(24.dp))
-                
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)

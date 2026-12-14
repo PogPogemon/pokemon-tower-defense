@@ -1,36 +1,31 @@
 package com.pokemontd.data.repository
 
 import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.emptyPreferences
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-class LocalDataStore(private val dataStore: DataStore<Preferences>) {
+class LocalDataStore(private val context: Context) {
 
     companion object {
-        private val CAMPAIGN_PROGRESS_KEY = stringPreferencesKey("campaign_progress")
-        private val OWNED_COSMETICS_KEY = stringPreferencesKey("owned_cosmetics")
-        private val SETTINGS_KEY = stringPreferencesKey("settings")
-        private val PLAYER_STATS_KEY = stringPreferencesKey("player_stats")
+        private const val PREFS_NAME = "pokemon_td_prefs"
+        private const val CAMPAIGN_PROGRESS_KEY = "campaign_progress"
+        private const val OWNED_COSMETICS_KEY = "owned_cosmetics"
+        private const val SETTINGS_KEY = "settings"
+        private const val PLAYER_STATS_KEY = "player_stats"
     }
 
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     // Campaign Progress
     suspend fun getCampaignProgress(): CampaignProgress {
-        val data = dataStore.data
-            .catch { _ -> emit(emptyPreferences()) }
-            .map { it[CAMPAIGN_PROGRESS_KEY] ?: "" }
-            .first()
-
+        val data = prefs.getString(CAMPAIGN_PROGRESS_KEY, "") ?: ""
         return if (data.isNotBlank()) {
             try {
                 json.decodeFromString<CampaignProgress>(data)
@@ -43,9 +38,7 @@ class LocalDataStore(private val dataStore: DataStore<Preferences>) {
     }
 
     suspend fun saveCampaignProgress(progress: CampaignProgress) {
-        dataStore.edit { prefs ->
-            prefs[CAMPAIGN_PROGRESS_KEY] = json.encodeToString(progress)
-        }
+        prefs.edit().putString(CAMPAIGN_PROGRESS_KEY, json.encodeToString(progress)).apply()
     }
 
     suspend fun addCompletedLevel(levelId: String) {
@@ -66,11 +59,7 @@ class LocalDataStore(private val dataStore: DataStore<Preferences>) {
 
     // Owned Cosmetics
     suspend fun getOwnedCosmetics(): Set<String> {
-        val data = dataStore.data
-            .catch { _ -> emit(emptyPreferences()) }
-            .map { it[OWNED_COSMETICS_KEY] ?: "" }
-            .first()
-
+        val data = prefs.getString(OWNED_COSMETICS_KEY, "") ?: ""
         return if (data.isNotBlank()) {
             try {
                 json.decodeFromString<Set<String>>(data)
@@ -84,25 +73,17 @@ class LocalDataStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun addOwnedCosmetic(productId: String) {
         val owned = getOwnedCosmetics()
-        dataStore.edit { prefs ->
-            prefs[OWNED_COSMETICS_KEY] = json.encodeToString(owned + productId)
-        }
+        prefs.edit().putString(OWNED_COSMETICS_KEY, json.encodeToString(owned + productId)).apply()
     }
 
     suspend fun removeOwnedCosmetic(productId: String) {
         val owned = getOwnedCosmetics()
-        dataStore.edit { prefs ->
-            prefs[OWNED_COSMETICS_KEY] = json.encodeToString(owned - productId)
-        }
+        prefs.edit().putString(OWNED_COSMETICS_KEY, json.encodeToString(owned - productId)).apply()
     }
 
     // Settings
     suspend fun getSettings(): GameSettings {
-        val data = dataStore.data
-            .catch { _ -> emit(emptyPreferences()) }
-            .map { it[SETTINGS_KEY] ?: "" }
-            .first()
-
+        val data = prefs.getString(SETTINGS_KEY, "") ?: ""
         return if (data.isNotBlank()) {
             try {
                 json.decodeFromString<GameSettings>(data)
@@ -115,18 +96,12 @@ class LocalDataStore(private val dataStore: DataStore<Preferences>) {
     }
 
     suspend fun saveSettings(settings: GameSettings) {
-        dataStore.edit { prefs ->
-            prefs[SETTINGS_KEY] = json.encodeToString(settings)
-        }
+        prefs.edit().putString(SETTINGS_KEY, json.encodeToString(settings)).apply()
     }
 
     // Player Stats
     suspend fun getPlayerStats(): PlayerStats {
-        val data = dataStore.data
-            .catch { _ -> emit(emptyPreferences()) }
-            .map { it[PLAYER_STATS_KEY] ?: "" }
-            .first()
-
+        val data = prefs.getString(PLAYER_STATS_KEY, "") ?: ""
         return if (data.isNotBlank()) {
             try {
                 json.decodeFromString<PlayerStats>(data)
@@ -141,9 +116,7 @@ class LocalDataStore(private val dataStore: DataStore<Preferences>) {
     suspend fun updatePlayerStats(block: PlayerStats.() -> PlayerStats) {
         val current = getPlayerStats()
         val updated = current.block()
-        dataStore.edit { prefs ->
-            prefs[PLAYER_STATS_KEY] = json.encodeToString(updated)
-        }
+        prefs.edit().putString(PLAYER_STATS_KEY, json.encodeToString(updated)).apply()
     }
 }
 
