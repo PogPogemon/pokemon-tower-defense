@@ -2,7 +2,7 @@ package com.pokemontd.sync
 
 import com.pokemontd.data.pokemon.*
 import com.pokemontd.domain.game.*
-import com.pokemontd.data.pokemon.ProjectileType as DataProjectileType
+import com.pokemontd.domain.game.ProjectileType as DataProjectileType
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.cio.*
@@ -1603,7 +1603,7 @@ class PokeApiSync(
         return chart.mapValues { it.value.toMap() }.toMap()
     }
     
-    private fun writeJson(filename: String, data: Any) {
+    private inline fun <reified T> writeJson(filename: String, data: T) {
         val json = Json {
             prettyPrint = true
             ignoreUnknownKeys = true
@@ -1611,7 +1611,7 @@ class PokeApiSync(
             coerceInputValues = true
             encodeDefaults = false
         }
-        val output = json.encodeToString(data as Any?)
+        val output = json.encodeToString(serializer<T>(), data)
         File(outputDir, filename).writeText(output)
     }
     

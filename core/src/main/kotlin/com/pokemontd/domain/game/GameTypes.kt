@@ -92,11 +92,18 @@ data class SpawnGroup(
 enum class Formation { SINGLE, LINE, CLUSTER, SPLIT, V }
 
 @Serializable
+data class TerrainTile(
+    val x: Int,
+    val y: Int,
+    val type: TerrainType
+)
+
+@Serializable
 data class MapData(
     val id: String, val name: String, val w: Int, val h: Int, val ts: Float = 64f,
     val sp: List<GridPos> = emptyList(), val gp: List<GridPos> = emptyList(),
     val pn: List<GridPos> = emptyList(), val bt: List<GridPos> = emptyList(),
-    val ter: Map<GridPos, TerrainType> = emptyMap(), val bg: String = "",
+    val ter: List<TerrainTile> = emptyList(), val bg: String = "",
     val waves: List<Wave> = emptyList(),
     // Campaign map fields
     val x: Float = 0f, val y: Float = 0f,

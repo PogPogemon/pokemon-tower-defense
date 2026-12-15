@@ -1,6 +1,7 @@
 package com.pokemontd.domain.battle
 
 import com.pokemontd.data.pokemon.*
+import com.pokemontd.data.pokemon.Abilities
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -98,12 +99,12 @@ object DamageCalculator {
 
     private fun critical(a: TowerInstance, d: EnemyInstance, m: Move, c: BattleContext): Pair<Boolean, Double> {
         if (MoveFlag.ALWAYS_CRIT in m.flags) return true to 1.5
-        // Shell Armor (75) and Battle Armor (4) prevent crits
-        if (d.abil.id in setOf(4, 75)) return false to 1.0
+        // Shell Armor and Battle Armor prevent crits
+        if (d.abil.id in setOf(Abilities.BATTLE_ARMOR.id, Abilities.SHELL_ARMOR.id)) return false to 1.0
         var cs = 0
         cs += if (MoveFlag.HIGH_CRIT in m.flags) 1 else 0
         cs += c.critChance
-        if (a.abil.id == 105) cs += 1 // Super Luck
+        if (a.abil.id == Abilities.SUPER_LUCK.id) cs += 1 // Super Luck
         if (a.item?.id == 232) cs += 1 // Scope Lens
         if (a.item?.id == 233) cs += 1 // Razor Claw
         val cr = when (cs) {
@@ -116,25 +117,25 @@ object DamageCalculator {
 
     private fun stab(a: TowerInstance, m: Move): Double {
         if (!a.cTypes.contains(m.type)) return 1.0
-        if (a.abil.id == 91) return 2.0 // Adaptability
+        if (a.abil.id == Abilities.ADAPTABILITY.id) return 2.0 // Adaptability
         return 1.5
     }
 
-    private fun burn(a: TowerInstance, m: Move): Double = if (m.category != MoveCategory.PHYSICAL) 1.0 else if (a.hasBurn()) if (a.abil.id == 62) 1.0 else 0.5 else 1.0
+    private fun burn(a: TowerInstance, m: Move): Double = if (m.category != MoveCategory.PHYSICAL) 1.0 else if (a.hasBurn()) if (a.abil.id == Abilities.GUTS.id) 1.0 else 0.5 else 1.0
 
     private fun other(a: TowerInstance, d: EnemyInstance, m: Move, c: BattleContext): Double {
         var mod = 1.0
         when (a.abil.id) {
-            110 -> { val e = TypeChart.getEffectiveness(m.type, d.ct); if (e < 1.0 && e > 0.0) mod *= 2.0 } // Tinted Lens
-            125 -> { if (m.effects.isNotEmpty()) mod *= 1.3 } // Sheer Force
-            147 -> { if (c.aerial) mod *= 1.3 } // Aerilate
-            181 -> { if (m.isContact) mod *= 1.3 } // Tough Claws
-            94 -> { if (m.isPunch) mod *= 1.2 } // Iron Fist
-            184 -> { if (m.isBite) mod *= 1.5 } // Strong Jaw
-            178 -> { if (m.isPulse) mod *= 1.5 } // Mega Launcher
-            252 -> { if (m.type == PokemonType.STEEL) mod *= 1.5 } // Steely Spirit
-            260 -> { if (m.type == PokemonType.ELECTRIC) mod *= 1.5 } // Transistor
-            261 -> { if (m.type == PokemonType.DRAGON) mod *= 1.5 } // Dragon's Maw
+            Abilities.TINTED_LENS.id -> { val e = TypeChart.getEffectiveness(m.type, d.ct); if (e < 1.0 && e > 0.0) mod *= 2.0 } // Tinted Lens
+            Abilities.SHEER_FORCE.id -> { if (m.effects.isNotEmpty()) mod *= 1.3 } // Sheer Force
+            Abilities.AERILATE.id -> { if (c.aerial) mod *= 1.3 } // Aerilate
+            Abilities.TOUGH_CLAWS.id -> { if (m.isContact) mod *= 1.3 } // Tough Claws
+            Abilities.IRON_FIST.id -> { if (m.isPunch) mod *= 1.2 } // Iron Fist
+            Abilities.STRONG_JAW.id -> { if (m.isBite) mod *= 1.5 } // Strong Jaw
+            Abilities.MEGA_LAUNCHER.id -> { if (m.isPulse) mod *= 1.5 } // Mega Launcher
+            Abilities.STEELY_SPIRIT.id -> { if (m.type == PokemonType.STEEL) mod *= 1.5 } // Steely Spirit
+            Abilities.TRANSISTOR.id -> { if (m.type == PokemonType.ELECTRIC) mod *= 1.5 } // Transistor
+            Abilities.DRAGONS_MAW.id -> { if (m.type == PokemonType.DRAGON) mod *= 1.5 } // Dragon's Maw
         }
         a.item?.let { item ->
             when (item.eff) {
@@ -144,15 +145,15 @@ object DamageCalculator {
             }
         }
         when (d.abil.id) {
-            111, 116, 161 -> { val e = TypeChart.getEffectiveness(m.type, d.ct); if (e > 1.0) mod *= 0.75 } // Filter/Solid Rock/Prism Armor
-            136 -> { if (d.hp == d.maxHp) mod *= 0.5 } // Multiscale
-            235 -> { if (d.hp == d.maxHp) mod *= 0.5 } // Shadow Shield
-            218 -> { if (m.isContact) mod *= 0.5; if (m.type == PokemonType.FIRE) mod *= 2.0 } // Fluffy
-            244 -> { if (m.isSound) mod *= 0.5 } // Punk Rock
-            246 -> { if (m.category == MoveCategory.SPECIAL) mod *= 0.5 } // Ice Scales
-            47 -> { if (m.type in setOf(PokemonType.FIRE, PokemonType.ICE)) mod *= 0.5 } // Thick Fat
-            85 -> { if (m.type == PokemonType.FIRE) mod *= 0.5 } // Heatproof
-            87 -> { if (m.type == PokemonType.FIRE) mod *= 1.25 } // Dry Skin
+            Abilities.FILTER.id, Abilities.SOLID_ROCK.id, Abilities.PRISM_ARMOR.id -> { val e = TypeChart.getEffectiveness(m.type, d.ct); if (e > 1.0) mod *= 0.75 } // Filter/Solid Rock/Prism Armor
+            Abilities.MULTISCALE.id -> { if (d.hp == d.maxHp) mod *= 0.5 } // Multiscale
+            Abilities.SHADOW_SHIELD.id -> { if (d.hp == d.maxHp) mod *= 0.5 } // Shadow Shield
+            Abilities.FLUFFY.id -> { if (m.isContact) mod *= 0.5; if (m.type == PokemonType.FIRE) mod *= 2.0 } // Fluffy
+            Abilities.PUNK_ROCK.id -> { if (m.isSound) mod *= 0.5 } // Punk Rock
+            Abilities.ICE_SCALES.id -> { if (m.category == MoveCategory.SPECIAL) mod *= 0.5 } // Ice Scales
+            Abilities.THICK_FAT.id -> { if (m.type in setOf(PokemonType.FIRE, PokemonType.ICE)) mod *= 0.5 } // Thick Fat
+            Abilities.HEATPROOF.id -> { if (m.type == PokemonType.FIRE) mod *= 0.5 } // Heatproof
+            Abilities.DRY_SKIN.id -> { if (m.type == PokemonType.FIRE) mod *= 1.25 } // Dry Skin
         }
         d.item?.let { it ->
             if (it.eff == ItemEffect.TYPE && it.p["rse"] == 1.0) {
