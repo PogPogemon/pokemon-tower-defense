@@ -45,7 +45,9 @@ data class StatusEffInst(val cond: StatusCondition, var rem: Int, val src: Strin
 data class Projectile(
     val id: String, val src: String, val tgt: String, val start: FloatPos,
     var pos: FloatPos, val target: FloatPos, val spd: Float, val type: ProjectileType,
-    val col: Int, val dmg: Int, val mv: Move, var elapsed: Float = 0f, var hit: Boolean = false
+    val col: Int, val dmg: Int, val mv: Move, val eff: Effectiveness = Effectiveness.NEUTRAL,
+    val crit: Boolean = false,
+    var elapsed: Float = 0f, var hit: Boolean = false
 ) {
     val arrived: Boolean get() = pos.dist(target) < 8f || elapsed > 5f
 }

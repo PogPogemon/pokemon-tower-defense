@@ -92,13 +92,26 @@ enum class TowerRole(val d: String, val c: Int) { DAMAGE("DPS",-883722), TANK("T
     val shiny: Boolean = false, val nick: String? = null, val item: HeldItem? = null,
     val dmg: Long = 0, val kills: Int = 0, val ws: Int = 0, val pt: Long = System.currentTimeMillis()
 ) {
-    val calc: CalculatedStats get() = StatCalculator.calc(sp.baseStats, ivs, evs, lvl, nat)
+    // Cached stats - computed once when accessed
+    private var _calc: CalculatedStats? = null
+    val calc: CalculatedStats get() = _calc ?: StatCalculator.calc(sp.baseStats, ivs, evs, lvl, nat).also { _calc = it }
+    
     val hp: Int get() = calc[Stat.HP]; val atk: Int get() = calc[Stat.ATTACK]; val spa: Int get() = calc[Stat.SPECIAL_ATTACK]; val def: Int get() = calc[Stat.DEFENSE]; val spd: Int get() = calc[Stat.SPECIAL_DEFENSE]; val spe: Int get() = calc[Stat.SPEED]
     val atkSpd: Float get() = sp.atkSpd * (spe / 100f).coerceIn(0.5f, 3f); val rng: Float get() = sp.range
     val cTypes: List<PokemonType> get() = sp.types; val cAbils: List<AbilitySlot> get() = sp.abilities
     fun canEvo() = sp.evo.from(sp.id).isNotEmpty(); fun evos() = sp.evo.from(sp.id)
     val dn: String get() = nick ?: sp.name; val sk: String get() = if (shiny) sp.shiny ?: sp.sprite else sp.sprite
     fun hasBurn(): Boolean = false
+    
+    // Clear cache when level/ivs/evs/nat/abil change
+    fun withChanges(
+        id: String = this.id, sp: PokemonSpecies = this.sp, fi: Int = this.fi, lvl: Int = this.lvl,
+        ivs: IVs = this.ivs, evs: EVs = this.evs, nat: Nature = this.nat,
+        abil: Ability = this.abil, aslot: Int = this.aslot,
+        moves: List<MoveSlot> = this.moves, exp: Long = this.exp, fr: Int = this.fr,
+        shiny: Boolean = this.shiny, nick: String? = this.nick, item: HeldItem? = this.item,
+        dmg: Long = this.dmg, kills: Int = this.kills, ws: Int = this.ws, pt: Long = this.pt
+    ): TowerInstance = TowerInstance(id, sp, fi, lvl, ivs, evs, nat, abil, aslot, moves, exp, fr, shiny, nick, item, dmg, kills, ws, pt)
 }
 
 @Serializable data class HeldItem(val id: Int, val n: String, val d: String, val eff: ItemEffect, val p: Map<String,Double> = emptyMap(), val cons: Boolean = false, val sk: String = "item_unk")

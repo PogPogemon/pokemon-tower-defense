@@ -21,9 +21,15 @@ object GameEngine {
     )
 
     fun update(s: GameState, dt: Float, inp: InputState, data: GameData): GameState {
-        if (s.over || s.spd == GameSpd.PAUSED) return s.copy(gt = s.gt + dt)
-        val sm = s.spd.m
-        val sdt = dt * sm
+        // dt is already scaled by speed in the game loop
+        if (s.over && inp.ua != UiAction.RESTART) return s.copy(gt = s.gt + dt)
+        val sdt = dt
+        
+        // Handle RESTART immediately to avoid pipeline modifying the restarted state
+        if (inp.ua == UiAction.RESTART) {
+            return restart(s).copy(gt = s.gt + dt)
+        }
+        
         return s.let { handleInput(it, inp, data) }
             .let { updateWave(it, sdt) }
             .let { spawn(it, sdt, data) }
@@ -47,15 +53,15 @@ object GameEngine {
                 UiAction.MENU_OPEN -> {
                     // Select tower at tap position
                     val towerId = i.tap?.toG(64f)?.let { gp -> s.tw.values.find { it.gp == gp }?.id }
-                    if (towerId != null) ns else ns  // For now just acknowledge, selection stored in UI layer
+                    if (towerId != null) ns else ns
                 }
-                UiAction.SPD1 -> ns.copy(spd = GameSpd.NORMAL)
-                UiAction.SPD2 -> ns.copy(spd = GameSpd.FAST)
-                UiAction.SPD3 -> ns.copy(spd = GameSpd.FASTEST)
-                UiAction.PAUSE -> ns.copy(spd = GameSpd.PAUSED)
-                UiAction.RESUME -> ns.copy(spd = GameSpd.NORMAL)
+                UiAction.SPD1 -> ns // speed handled by game loop
+                UiAction.SPD2 -> ns
+                UiAction.SPD3 -> ns
+                UiAction.PAUSE -> ns // handled by game loop
+                UiAction.RESUME -> ns
                 UiAction.NEXT -> nextWave(ns)
-                UiAction.RESTART -> restart(s)
+                UiAction.RESTART -> restart(ns)
                 else -> ns
             }
         }
@@ -103,7 +109,7 @@ object GameEngine {
         if (nl > 100) return s
         val c = t.inst.sp.cost * nl / 10
         if (s.pl.cur < c) return s
-        val ni = t.inst.copy(lvl = nl, exp = ExpCurve.forLvl(t.inst.sp.growth, nl))
+        val ni = t.inst.withChanges(lvl = nl, exp = ExpCurve.forLvl(t.inst.sp.growth, nl))
         val ev = checkEvo(ni, data)
         val mv = learn(ev, nl, data)
         val nt = t.copy(inst = ev.copy(moves = mv), cd = 0f)
@@ -128,7 +134,7 @@ object GameEngine {
     private fun restart(s: GameState): GameState {
         return GameState(
             map = s.map,
-            pl = Player(cur = s.map.waves.firstOrNull()?.groups?.sumOf { it.spId * 10 } ?: 1000),
+            pl = Player(cur = s.map.startCurrency, lives = s.map.startLives),
             spd = GameSpd.NORMAL
         )
     }
@@ -150,6 +156,9 @@ object GameEngine {
         if (s.cw == 0 && s.sq.isEmpty()) return nextWave(s)
         var t = s.wt + dt
         val w = s.map.waves.getOrNull(s.cw - 1)
+        // Advance wave early if queue is empty and no enemies remain
+        if (w != null && s.sq.isEmpty() && s.en.isEmpty()) return nextWave(s.copy(wt = 0f))
+        // Also advance if time limit reached and field is clear
         if (w != null && t >= w.tl && s.sq.isEmpty() && s.en.isEmpty()) return nextWave(s.copy(wt = 0f))
         return s.copy(wt = t)
     }
@@ -160,21 +169,24 @@ object GameEngine {
         while (q.isNotEmpty() && q.first().delay <= 0) {
             val t = q.removeAt(0)
             val en = mkEn(t, s.map, data)
-            es[en.id] = en
+            en?.let { es[it.id] = it }
         }
         q = q.map { it.copy(delay = it.delay - dt) }.toMutableList()
         return s.copy(sq = q, en = es)
     }
 
-    private fun mkEn(t: SpawnTask, m: MapData, data: GameData): Enemy {
+    private fun mkEn(t: SpawnTask, m: MapData, data: GameData): Enemy? {
         val sp = m.sp.getOrElse(t.pi) { m.sp.firstOrNull() ?: GridPos(0, 0) }
-        val spc = data.species[t.spId]!!
+        val spc = data.species[t.spId] ?: return null
         val st = StatCalculator.calc(spc.baseStats, t.ivs, EVs.ZERO, t.lvl, t.nat)
         val defenseStats = StatCalculator.calc(spc.baseStats, t.ivs, EVs.ZERO, t.lvl, t.nat)
+        // Speed: tiles per second, based on base Speed stat (0.5 - 3 tiles/sec)
+        val speed = (st.speed / 100f).coerceIn(0.5f, 3.0f)
         return Enemy(
             UUID.randomUUID().toString(),
             t.spId, t.lvl, st.hp, st.hp,
-            sp.toF() * 64f, 0, 0f, 1.5f,
+            sp.toF() * 64f + FloatPos(32f, 32f), // start at tile center
+            0, 0f, speed,
             boss = t.boss
         ).copy(
             // We'll compute defense on the fly in DamageCalculator
@@ -189,7 +201,7 @@ object GameEngine {
             // Check death first
             if (u.dead) {
                 es.remove(id)
-                val r = (u.lvl * 10 + if (u.boss) 500 else 0) * u.rm.toInt()
+                val r = ((u.lvl * 10 + if (u.boss) 500 else 0) * u.rm).toInt()
                 pl = pl.copy(cur = pl.cur + r, sc = pl.sc + (u.lvl * 10L))
                 continue
             }
@@ -211,7 +223,7 @@ object GameEngine {
         var idx = e.pi
         var dist = e.spd * 64f * dt
         while (dist > 0 && idx < p.size) {
-            val tp = p[idx].toF() * 64f
+            val tp = p[idx].toF() * 64f + FloatPos(32f, 32f) // tile center offset
             val to = tp - pos
             val d = to.dist(FloatPos(0f, 0f))
             if (d <= dist) {
@@ -223,7 +235,9 @@ object GameEngine {
                 dist = 0f
             }
         }
-        return e.copy(pos = pos, pi = idx)
+        // Update pp with distance travelled this frame
+        val movedDist = (pos - e.pos).dist(FloatPos(0f, 0f))
+        return e.copy(pos = pos, pi = idx, pp = e.pp + movedDist)
     }
 
     private fun reached(e: Enemy, m: MapData): Boolean = e.pi >= getPath(m, e.pi).size
@@ -238,8 +252,10 @@ object GameEngine {
             val tgt = findT(nt, s.en)
             if (tgt != null && nt.ready) {
                 val p = fire(nt, tgt, s, data)
-                prj[p.id] = p
-                nt = nt.copy(cd = nt.maxCd, tgt = tgt.id, totDmg = nt.totDmg + p.dmg)
+                p?.let {
+                    prj[it.id] = it
+                    nt = nt.copy(cd = nt.maxCd, tgt = tgt.id, totDmg = nt.totDmg + it.dmg)
+                }
             }
             tw[id] = nt
         }
@@ -259,10 +275,10 @@ object GameEngine {
         }
     }
 
-    private fun fire(t: Tower, tgt: Enemy, s: GameState, data: GameData): Projectile {
+    private fun fire(t: Tower, tgt: Enemy, s: GameState, data: GameData): Projectile? {
         val ins = t.inst
         val mv = pick(ins, tgt, data)
-        val spc = data.species[tgt.spId]!!
+        val spc = data.species[tgt.spId] ?: return null
         val enemyStats = StatCalculator.calc(spc.baseStats, IVs.ZERO, EVs.ZERO, tgt.lvl, Nature.HARDY)
         val ei = EnemyInstance(
             spc, tgt.lvl, IVs.ZERO, EVs.ZERO, Nature.HARDY, Abilities.NO_ABILITY,
@@ -270,13 +286,14 @@ object GameEngine {
         )
         val res = DamageCalculator.calc(ins, ei, mv, BattleContext())
         val col = typeCol(mv.type)
-        return Projectile(UUID.randomUUID().toString(), t.id, tgt.id, t.pp, t.pp, tgt.pos, ins.sp.projSpd * 64f, GameProjectileType.BASIC, col, res.dmg, mv)
+        // Projectile follows target's current position
+        return Projectile(UUID.randomUUID().toString(), t.id, tgt.id, t.pp, t.pp, tgt.pos, ins.sp.projSpd * 64f, GameProjectileType.BASIC, col, res.dmg, mv, eff = res.eff, crit = res.crit)
     }
 
     private fun pick(ins: TowerInstance, tgt: Enemy, data: GameData): Move {
         val mvs = ins.moves.map { it.move }.filter { it.category != MoveCategory.STATUS }
         if (mvs.isEmpty()) return Move(id = 0, name = "Struggle", type = PokemonType.NORMAL, category = MoveCategory.PHYSICAL, power = 50, accuracy = 100, pp = 1, flags = setOf(MoveFlag.CONTACT))
-        val spc = data.species[tgt.spId]!!
+        val spc = data.species[tgt.spId] ?: return mvs.first()
         val tts = spc.types
         val sc = mvs.map { m ->
             val te = TypeChart.getEffectiveness(m.type, tts)
@@ -292,18 +309,37 @@ object GameEngine {
         var en = s.en.toMutableMap()
         var dn = s.dmgNums.toMutableList()
         var pt = s.parts.toMutableList()
+        var tw = s.tw.toMutableMap()
         for ((id, p) in s.prj) {
-            var np = p.copy(elapsed = p.elapsed + dt, pos = mvProj(p, dt))
             val t = en[p.tgt]
-            if (t != null && np.arrived) {
-                val nt = t.copy(hp = max(0, t.hp - p.dmg))
-                en[p.tgt] = nt
-                dn.add(DmgNum(UUID.randomUUID().toString(), t.pos, p.dmg, false, Effectiveness.NEUTRAL))
-                pt.addAll(hitParts(t.pos, p.col, p.mv.type))
+            // Follow target's current position
+            var np = if (t != null) {
+                val to = t.pos - p.pos
+                val d = to.dist(FloatPos(0f, 0f))
+                val md = p.spd * dt
+                val newPos = if (d <= md) t.pos else p.pos + (to / d) * md
+                p.copy(elapsed = p.elapsed + dt, pos = newPos, target = t.pos)
+            } else {
+                p.copy(elapsed = p.elapsed + dt)
+            }
+            val target = en[np.tgt]
+            if (target != null && np.arrived) {
+                val dmg = np.dmg
+                val nt = target.copy(hp = max(0, target.hp - dmg))
+                en[np.tgt] = nt
+                // Use actual crit and effectiveness from projectile
+                dn.add(DmgNum(UUID.randomUUID().toString(), target.pos, dmg, np.crit, np.eff))
+                pt.addAll(hitParts(target.pos, np.col, np.mv.type))
+                // Increment tower kills and totDmg
+                val tower = tw[np.src]
+                tower?.let { towerCopy ->
+                    val newKills = if (nt.dead) towerCopy.kills + 1 else towerCopy.kills
+                    tw[np.src] = towerCopy.copy(kills = newKills, totDmg = towerCopy.totDmg + dmg)
+                }
                 pr.remove(id)
-            } else if (np.elapsed > 5f || t == null) pr.remove(id) else pr[id] = np
+            } else if (np.elapsed > 5f || target == null) pr.remove(id) else pr[id] = np
         }
-        return s.copy(prj = pr, en = en, dmgNums = dn, parts = pt)
+        return s.copy(prj = pr, en = en, dmgNums = dn, parts = pt, tw = tw)
     }
 
     private fun mvProj(p: Projectile, dt: Float): FloatPos {
@@ -332,7 +368,10 @@ object GameEngine {
     }
 
     private fun checkEvo(i: TowerInstance, data: GameData): TowerInstance {
-        for (e in i.sp.evo.from(i.sp.id)) if (can(i, e)) return i.copy(sp = data.species[e.to]!!)
+        for (e in i.sp.evo.from(i.sp.id)) if (can(i, e)) {
+            val evolved = data.species[e.to] ?: continue
+            return i.copy(sp = evolved)
+        }
         return i
     }
 

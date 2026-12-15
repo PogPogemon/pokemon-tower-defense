@@ -3,8 +3,18 @@ package com.pokemontd.domain.game
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.locks.ReentrantLock
 import kotlin.math.max
 import kotlin.math.min
+
+inline fun <T> ReentrantLock.withLock(action: () -> T): T {
+    lock()
+    try {
+        return action()
+    } finally {
+        unlock()
+    }
+}
 
 class GameLoop(
     private val init: GameState,
@@ -14,10 +24,12 @@ class GameLoop(
     private var _st: GameState = init
     private var _run = false
     private var _spd = GameSpd.NORMAL
+    private var _prevSpd = GameSpd.NORMAL // remember speed before pause
     private var job: Job? = null
     private var last = 0L
     private var acc = 0.0
     private var pendInp = InputState()
+    private val mutex = ReentrantLock()
     
     // StateFlow for state observation
     private val _stateFlow = MutableStateFlow(init)
@@ -31,52 +43,133 @@ class GameLoop(
     val state: GameState get() = _st
     
     fun start() { 
-        if (_run) return 
-        _run = true
-        last = System.nanoTime()
-        acc = 0.0
-        job = CoroutineScope(Dispatchers.Default).launch { loop() }
+        mutex.lock()
+        try {
+            if (_run) return 
+            _run = true
+            last = System.nanoTime()
+            acc = 0.0
+            job = CoroutineScope(Dispatchers.Default).launch { loop() }
+        } finally {
+            mutex.unlock()
+        }
     }
     
     fun stop() { 
-        _run = false
-        job?.cancel()
-        job = null
+        mutex.lock()
+        try {
+            _run = false
+            job?.cancel()
+            job = null
+        } finally {
+            mutex.unlock()
+        }
     }
     
-    fun pause() { _spd = GameSpd.PAUSED }
-    fun resume() { _spd = GameSpd.NORMAL }
-    fun setSpeed(s: GameSpd) { _spd = s }
-    fun setInput(i: InputState) { pendInp = i }
-    fun setSelectedSpecies(speciesId: Int?) { 
-        _st = _st.copy(pl = _st.pl.copy(sel = speciesId))
-        _stateFlow.value = _st
+    fun pause() { 
+        mutex.lock()
+        try {
+            _prevSpd = _spd
+            _spd = GameSpd.PAUSED
+        } finally {
+            mutex.unlock()
+        }
     }
+    
+    fun resume() { 
+        mutex.lock()
+        try {
+            _spd = _prevSpd
+        } finally {
+            mutex.unlock()
+        }
+    }
+    
+    fun setSpeed(s: GameSpd) { 
+        mutex.lock()
+        try {
+            if (s != GameSpd.PAUSED) _prevSpd = s
+            _spd = s
+        } finally {
+            mutex.unlock()
+        }
+    }
+    
+    fun setInput(i: InputState) { 
+        mutex.lock()
+        try { pendInp = i } finally { mutex.unlock() }
+    }
+    
+    fun setSelectedSpecies(speciesId: Int?) { 
+        mutex.lock()
+        try {
+            _st = _st.copy(pl = _st.pl.copy(sel = speciesId))
+            _stateFlow.value = _st
+        } finally {
+            mutex.unlock()
+        }
+    }
+    
     fun cur(): GameState = _st
+    
     fun setState(s: GameState) { 
-        _st = s
-        _stateFlow.value = s
+        mutex.lock()
+        try {
+            _st = s
+            _stateFlow.value = s
+        } finally {
+            mutex.unlock()
+        }
     }
 
     private suspend fun loop() {
-        while (_run) {
+        while (true) {
+            val snapshot: Snapshot = mutex.withLock {
+                if (!_run) return@loop
+                val inp = pendInp
+                pendInp = InputState()
+                Snapshot(_run, _spd, inp, _st)
+            }
+            
+            val run = snapshot.run
+            val spd = snapshot.spd
+            val inp = snapshot.inp
+            val st = snapshot.st
+            if (!run) return
+            
             val n = System.nanoTime()
             val ft = min((n - last) / 1e9, MAX_FT)
             last = n
-            val sft = ft * _spd.m
+            val sft = ft * spd.m
             acc += sft
+            
             while (acc >= FIXED_DT) {
-                val inp = pendInp
-                pendInp = InputState()
-                val ns = GameEngine.update(_st, FIXED_DT.toFloat(), inp, gameData)
-                _st = ns
-                _stateFlow.value = ns
+                val ns = GameEngine.update(st, FIXED_DT.toFloat(), inp, gameData)
+                
+                mutex.lock()
+                try {
+                    _st = ns
+                    _stateFlow.value = ns
+                    if (ns.over) {
+                        // Don't stop the loop on game over - allow RESTART
+                        // Just pause the simulation
+                        _spd = GameSpd.PAUSED
+                    }
+                } finally {
+                    mutex.unlock()
+                }
                 acc -= FIXED_DT
-                if (ns.over) { _run = false; break }
             }
             if (acc < FIXED_DT) delay(1)
         }
     }
+    
+    private data class Snapshot(
+        val run: Boolean,
+        val spd: GameSpd,
+        val inp: InputState,
+        val st: GameState
+    )
 }
 
 object Interp {
