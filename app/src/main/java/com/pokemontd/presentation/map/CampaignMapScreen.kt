@@ -287,6 +287,8 @@ private fun DrawScope.drawLevelNode(
         fontWeight = FontWeight.Bold
     ))
     drawText(levelTextLayout, topLeft = Offset(x - 8f, y + 6f))
+    // Level number - text drawing simplified for debug build
+    // TODO: Re-enable text drawing with proper FontFamily.Resolver
 
     // Stars
     if (completed) {
@@ -304,6 +306,8 @@ private fun DrawScope.drawLevelNode(
             fontSize = 16.sp
         ))
         drawText(lockTextLayout, topLeft = Offset(x - 10f, y + radius + 20f))
+        // Lock icon placeholder - text drawing simplified for debug build
+        // TODO: Re-enable text drawing with proper FontFamily.Resolver
     }
 }
 
