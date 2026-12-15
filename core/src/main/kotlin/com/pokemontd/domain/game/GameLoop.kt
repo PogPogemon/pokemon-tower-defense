@@ -48,6 +48,10 @@ class GameLoop(
     fun resume() { _spd = GameSpd.NORMAL }
     fun setSpeed(s: GameSpd) { _spd = s }
     fun setInput(i: InputState) { pendInp = i }
+    fun setSelectedSpecies(speciesId: Int?) { 
+        _st = _st.copy(pl = _st.pl.copy(sel = speciesId))
+        _stateFlow.value = _st
+    }
     fun cur(): GameState = _st
     fun setState(s: GameState) { 
         _st = s

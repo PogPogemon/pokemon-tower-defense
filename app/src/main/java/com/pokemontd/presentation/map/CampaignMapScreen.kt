@@ -168,7 +168,7 @@ fun CampaignMapCanvas(
     Canvas(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
+            .pointerInput(levels, completedLevels) {
                 detectTapGestures(
                     onTap = { offset ->
                         // Check if tap is on a level node

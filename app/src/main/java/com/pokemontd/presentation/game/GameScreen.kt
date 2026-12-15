@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,15 +119,6 @@ fun GameScreen(
             onTap = { worldX, worldY ->
                 viewModel.onTap(worldX, worldY)
             },
-            onDragStart = { worldX, worldY ->
-                viewModel.onDragStart(worldX, worldY)
-            },
-            onDragMove = { worldX, worldY ->
-                viewModel.onDragMove(worldX, worldY)
-            },
-            onDragEnd = {
-                viewModel.onDragEnd()
-            },
             onPan = { dx, dy ->
                 cameraOffset = FloatPos(
                     (cameraOffset.x - dx / cameraZoom).coerceIn(-worldWidth, worldWidth),
@@ -152,25 +144,16 @@ fun GameScreen(
             onPause = { viewModel.onPause() },
             onResume = { viewModel.onResume() },
             onNextWave = { viewModel.onNextWave() },
-            onExit = onExit
+            onExit = onExit,
+            onTowerSelected = { speciesId -> viewModel.onSelectTower(speciesId) }
         )
-        
-        // Tower Placement Menu
-        if (uiState.showTowerMenu) {
-            TowerPlacementMenu(
-                onTowerSelected = { speciesId ->
-                    viewModel.onSelectTower(speciesId)
-                },
-                onDismiss = { viewModel.onDismissTowerMenu() }
-            )
-        }
         
         // Tower Upgrade Menu
         uiState.showUpgradeMenu?.let { towerId ->
             TowerUpgradeMenu(
                 towerId = towerId,
-                onUpgrade = { /* handled by tap */ },
-                onSell = { /* handled by tap */ },
+                onUpgrade = { viewModel.onUpgradeTower(uiState, towerId) },
+                onSell = { viewModel.onSellTower(uiState, towerId) },
                 onDismiss = { viewModel.onDismissUpgradeMenu() }
             )
         }
@@ -193,53 +176,54 @@ fun GameCanvas(
     cameraOffset: FloatPos,
     cameraZoom: Float,
     onTap: (Float, Float) -> Unit,
-    onDragStart: (Float, Float) -> Unit,
-    onDragMove: (Float, Float) -> Unit,
-    onDragEnd: () -> Unit,
     onPan: (Float, Float) -> Unit,
     onZoom: (Float, Float, Float) -> Unit
 ) {
     // Create TextMeasurer for drawing text in Canvas
     val textMeasurer = rememberTextMeasurer()
     
+    // Use rememberUpdatedState to capture latest camera values without recomposing
+    val cameraOffsetRef = rememberUpdatedState(cameraOffset)
+    val cameraZoomRef = rememberUpdatedState(cameraZoom)
+    
     Canvas(
         modifier = modifier
             .fillMaxSize()
+            .background(ComposeColor(0xFF0D1B2A)) // Dark background
+            // Tap gestures
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { offset ->
-                        val worldX = (offset.x - cameraOffset.x * cameraZoom) / cameraZoom
-                        val worldY = (offset.y - cameraOffset.y * cameraZoom) / cameraZoom
+                        val zoom = cameraZoomRef.value
+                        val offset = cameraOffsetRef.value
+                        // Inverse transform: screen -> world
+                        // Canvas applies: translate(-offset*zoom) then scale(zoom)
+                        // Screen = world * zoom - offset * zoom^2
+                        // World = screen / zoom + offset * zoom
+                        val worldX = offset.x / zoom + offset.x * zoom
+                        val worldY = offset.y / zoom + offset.y * zoom
                         onTap(worldX, worldY)
-                    },
-                    onDoubleTap = { offset ->
-                        // Double tap to zoom
-                    }
-                )
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        onDragStart(offset.x, offset.y)
-                    },
-                    onDrag = { change, _ ->
-                        val dx = (change.position.x - change.previousPosition.x)
-                        val dy = (change.position.y - change.previousPosition.y)
-                        onPan(dx, dy)
-                    },
-                    onDragEnd = {
-                        onDragEnd()
-                    }
-                )
-                detectTransformGestures(
-                    onGesture = { _, _, zoom, _ ->
-                        onZoom(zoom, 0f, 0f) // Simplified
                     }
                 )
             }
-            .background(ComposeColor(0xFF0D1B2A)) // Dark background
+            // Pan and zoom gestures
+            .pointerInput(Unit) {
+                detectTransformGestures(
+                    onGesture = { _, pan, zoom, _ ->
+                        // Pan: move camera
+                        val dx = pan.x / cameraZoomRef.value
+                        val dy = pan.y / cameraZoomRef.value
+                        onPan(dx, dy)
+                        // Zoom around pinch center
+                        onZoom(zoom, 0f, 0f)
+                    }
+                )
+            }
     ) {
         val width = size.width
         val height = size.height
-        val tileSize = TILE_SIZE * cameraZoom
+        // Use TILE_SIZE only inside the scaled block (zoom is applied by scale())
+        val tileSize = TILE_SIZE
         
         // Translate canvas for camera
         translate(left = -cameraOffset.x * cameraZoom, top = -cameraOffset.y * cameraZoom) {
@@ -620,7 +604,8 @@ fun GameUIOverlay(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onNextWave: () -> Unit,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onTowerSelected: (Int) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -643,7 +628,8 @@ fun GameUIOverlay(
         // Bottom Bar
         BottomBar(
             selectedTower = uiState.selectedTowerSpeciesId,
-            onTowerSelected = { /* Show tower menu */ }
+            unlockedSpecies = uiState.unlockedTowerSpecies,
+            onTowerSelected = onTowerSelected
         )
     }
 }
@@ -747,8 +733,12 @@ fun TopBar(
 @Composable
 fun BottomBar(
     selectedTower: Int?,
+    unlockedSpecies: List<Int>,
     onTowerSelected: (Int) -> Unit
 ) {
+    // Default fallback species if none unlocked yet
+    val speciesToShow = if (unlockedSpecies.isNotEmpty()) unlockedSpecies else listOf(25, 4, 7, 1, 133)
+    
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -770,7 +760,7 @@ fun BottomBar(
             
             // Quick tower slots
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(25, 4, 7, 1, 133).forEach { speciesId ->
+                speciesToShow.forEach { speciesId ->
                     TowerQuickSlot(
                         speciesId = speciesId,
                         isSelected = selectedTower == speciesId,
@@ -950,6 +940,18 @@ fun GameOverOverlay(
                     color = textColor
                 )
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(24.dp))
+                
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Button(onClick = onRestart, modifier = Modifier.weight(1f)) {
+                        Text("Restart")
+                    }
+                    Button(onClick = onExit, modifier = Modifier.weight(1f), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer)) {
+                        Text("Exit")
+                    }
+                }
             }
         }
     }
