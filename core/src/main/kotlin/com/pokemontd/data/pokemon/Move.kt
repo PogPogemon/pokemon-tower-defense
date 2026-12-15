@@ -1,7 +1,9 @@
 package com.pokemontd.data.pokemon
 
+import com.pokemontd.domain.game.ProjectileType
 import kotlinx.serialization.Serializable
 
+@Serializable
 sealed interface MoveEffect { val chance: Double }
 @Serializable data class StatusEffect(override val chance: Double = 1.0, val status: StatusCondition) : MoveEffect
 @Serializable data class StatStageChange(override val chance: Double = 1.0, val target: StatStageTarget, val stat: Stat, val stages: Int) : MoveEffect
@@ -50,7 +52,6 @@ data class Move(
 )
 
 enum class MoveFlag { CONTACT, CHARGE, RECHARGE, PROTECT_IGNORE, MIRROR_MOVE, SNATCH, KINGS_ROCK, PUNCH, BITE, SOUND, PULSE, BALL_BOMB, WIND, GRAVITY_BLOCKED, HEAL_BLOCKED, THAW_USER, HIGH_CRIT, ALWAYS_CRIT, OHKO, SELF_DESTRUCT, TARGET_ALL, TARGET_ALLY, TARGET_RANDOM }
-enum class ProjectileType { BASIC, BEAM, BALL, BULLET, ARC, HOMING, WAVE, RAIN, BURST, LASER, MELEE }
 enum class MoveAIRole { DAMAGE, COVERAGE, STATUS, STAT_BOOST, STAT_DROP, HEAL, PROTECT, PRIORITY, REVENGE, SETUP, UTILITY }
 
 @Serializable

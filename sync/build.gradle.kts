@@ -24,6 +24,9 @@ dependencies {
     implementation("io.ktor:ktor-client-content-negotiation:2.3.8")
     implementation("io.ktor:ktor-serialization-kotlinx-json:2.3.8")
     implementation("io.ktor:ktor-client-logging:2.3.8")
+    // ktor-client-timeout and ktor-client-retry require JetBrains Space repo; use built-in config instead
+    // implementation("io.ktor:ktor-client-timeout:2.3.8")
+    // implementation("io.ktor:ktor-client-retry:2.3.8")
     
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")

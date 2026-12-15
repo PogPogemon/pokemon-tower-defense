@@ -15,25 +15,19 @@ $env:PATH += ";C:\Program Files\Microsoft\jdk-17.0.21.103-hotspot\bin;C:\Program
 # 2. Navigate to project
 cd "C:\Users\pogpo\OneDrive\Documents\Default Project\pokemon-td"
 
-# 3. Generate Gradle wrapper
-gradle wrapper
-
-# 4. Build core module
+# 3. Build core module (includes tests)
 ./gradlew :core:build
 
-# 5. Run PokeAPI sync (generates JSON data to app/src/main/assets/data/)
+# 4. Run PokeAPI sync (generates JSON data to app/src/main/assets/data/)
 ./gradlew :sync:run
 
-# 6. Generate sprite atlases (optional, for sprite rendering)
-python tools/sprite_atlas.py --generations 1-3
-
-# 7. Build Android debug APK
+# 5. Build Android debug APK
 ./gradlew :app:assembleDebug
 
-# 8. Install on device/emulator
+# 6. Install on device/emulator
 adb install app/build/outputs/apk/debug/app-debug.apk
 
-# 9. Run on device/emulator
+# 7. Run on device/emulator
 adb shell am start -n com.pokemontd.towerdefense/.MainActivity
 ```
 
@@ -55,16 +49,6 @@ pokemon-td/
 ├── core/          # Shared Kotlin/JVM - game logic, data models, battle engine
 ├── sync/          # PokeAPI → JSON data generator (Ktor + kotlinx.serialization)
 ├── app/           # Android app (Compose + Hilt + DataStore)
-├── tools/         # Python sprite atlas generator
-└── build files    # Gradle (Kotlin DSL)
-```
-
-## Project Structure
-```
-pokemon-td/
-├── core/          # Shared Kotlin/JVM - game logic, data models, battle engine
-├── sync/          # PokeAPI → JSON data generator (Ktor + kotlinx.serialization)
-├── app/           # Android app (Compose + Hilt + DataStore + Billing)
 ├── tools/         # Python sprite atlas generator
 └── build files    # Gradle (Kotlin DSL)
 ```
@@ -100,7 +84,7 @@ DataStore Preferences  →  LocalDataStore  →  Campaign Progress, Cosmetics, S
 app/
 ├── presentation/game/     # GameScreen, GameViewModel (Canvas renderer)
 ├── presentation/map/      # CampaignMapScreen, CampaignViewModel
-├── presentation/shop/     # ShopScreen, ShopViewModel (Play Billing)
+├── presentation/shop/     # ShopScreen, ShopViewModel (cosmetics only)
 └── data/repository/       # GameDataRepository (assets), LocalDataStore (DataStore)
 ```
 
@@ -110,8 +94,14 @@ app/
 # Run tests
 ./gradlew :core:test
 
+# Build debug APK (includes core tests)
+./gradlew :core:build :app:assembleDebug
+
 # Clean build
 ./gradlew clean :core:build :app:assembleDebug
+
+# Run sync tool (requires internet)
+./gradlew :sync:run
 
 # Check dependencies
 ./gradlew :app:dependencies
@@ -121,7 +111,6 @@ gradle wrapper --gradle-version 8.5
 ```
 
 ## Known Issues / TODO
-- [ ] Sync script needs Kotlin 1.9 compatibility fixes
 - [ ] Sprite atlas generator needs Pillow + rectpack installed
 - [ ] Add more unit tests for DamageCalculator
 - [ ] Implement cloud save backup

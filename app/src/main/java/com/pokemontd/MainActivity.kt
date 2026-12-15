@@ -44,9 +44,12 @@ class MainActivity : ComponentActivity() {
                             arguments = listOf(androidx.navigation.navArgument("levelId") { type = NavType.StringType })
                         ) { backStackEntry ->
                             val levelId = backStackEntry.arguments?.getString("levelId") ?: ""
+                            val viewModel = hiltViewModel<GameViewModel>()
+                            androidx.compose.runtime.LaunchedEffect(levelId) {
+                                viewModel.startLevel(levelId)
+                            }
                             GameScreen(
-                                viewModel = hiltViewModel<GameViewModel>()
-                                    .also { it.startLevel(levelId) },
+                                viewModel = viewModel,
                                 onExit = { navController.navigateUp() }
                             )
                         }

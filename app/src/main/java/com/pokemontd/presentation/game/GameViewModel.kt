@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pokemontd.data.repository.GameDataRepository
+import com.pokemontd.data.repository.LocalDataStore
 import com.pokemontd.domain.game.GameEngine
 import com.pokemontd.domain.game.GameLoop
 import com.pokemontd.domain.game.GameState
@@ -22,6 +23,7 @@ import javax.inject.Inject
 @HiltViewModel
 class GameViewModel @Inject constructor(
     private val gameDataRepository: GameDataRepository,
+    private val localDataStore: LocalDataStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(GameUiState())
@@ -34,6 +36,12 @@ class GameViewModel @Inject constructor(
         viewModelScope.launch {
             val loop = gameLoop ?: return@launch
             loop.stateFlow.collect { state ->
+                // Determine unlocked tower species from placed towers
+                val unlockedSpecies = state.tw.values
+                    .map { it.inst.sp.id }
+                    .distinct()
+                    .sorted()
+                
                 _uiState.update { it.copy(
                     gameState = state,
                     isGameOver = state.over,
@@ -42,14 +50,23 @@ class GameViewModel @Inject constructor(
                     totalWaves = currentMap?.waves?.size ?: 0,
                     currency = state.pl.cur,
                     lives = state.pl.lives,
-                    speed = state.spd
+                    speed = state.spd,
+                    unlockedTowerSpecies = unlockedSpecies
                 ) }
+                // Save progress on win
+                if (state.win && !state.over) {
+                    saveProgress()
+                }
             }
         }
     }
 
     fun startLevel(levelId: String) {
         viewModelScope.launch {
+            // Stop existing loop if any
+            gameLoop?.stop()
+            gameLoop = null
+
             currentMap = gameDataRepository.getLevel(levelId)
             currentMap?.let { map ->
                 // Load game data
@@ -62,7 +79,10 @@ class GameViewModel @Inject constructor(
 
                 val initialState = GameState(
                     map = map,
-                    pl = com.pokemontd.domain.game.Player(cur = 500, lives = 20),
+                    pl = com.pokemontd.domain.game.Player(
+                        cur = map.startCurrency,
+                        lives = map.startLives
+                    ),
                     spd = GameSpd.NORMAL
                 )
                 val loop = GameLoop(initialState, gameData)
@@ -75,16 +95,35 @@ class GameViewModel @Inject constructor(
 
     fun onTap(worldX: Float, worldY: Float) {
         val loop = gameLoop ?: return
-        val action = when {
-            _uiState.value.showTowerMenu -> UiAction.PLACE
-            _uiState.value.showUpgradeMenu != null -> UiAction.UPGRADE
-            else -> UiAction.PLACE
+        val state = _uiState.value
+        
+        // Check if tap is on an existing tower
+        val towerAtTap = state.gameState.tw.values.find { tower ->
+            val towerScreenPos = tower.pp
+            val dx = worldX - towerScreenPos.x
+            val dy = worldY - towerScreenPos.y
+            dx * dx + dy * dy < 40 * 40 // 40 pixel radius
         }
-        val input = InputState(
-            tap = com.pokemontd.domain.game.FloatPos(worldX, worldY),
-            ua = action
-        )
-        loop.setInput(input)
+        
+        if (towerAtTap != null) {
+            // Tap on existing tower - open upgrade/sell menu
+            val input = InputState(
+                tap = com.pokemontd.domain.game.FloatPos(worldX, worldY),
+                ua = UiAction.MENU_OPEN
+            )
+            loop.setInput(input)
+            _uiState.update { it.copy(showUpgradeMenu = towerAtTap.id) }
+        } else if (state.selectedTowerSpeciesId != null) {
+            // Tap on empty space with tower selected - place tower
+            val input = InputState(
+                tap = com.pokemontd.domain.game.FloatPos(worldX, worldY),
+                ua = UiAction.PLACE
+            )
+            loop.setInput(input)
+            // Deselect after placing
+            _uiState.update { it.copy(selectedTowerSpeciesId = null) }
+        }
+        // Else: tap on empty space with no tower selected - do nothing
     }
 
     fun onDragStart(worldX: Float, worldY: Float) {
@@ -130,21 +169,24 @@ class GameViewModel @Inject constructor(
 
     fun onSelectTower(speciesId: Int) {
         _uiState.update { it.copy(selectedTowerSpeciesId = speciesId, showTowerMenu = true) }
+        gameLoop?.setSelectedSpecies(speciesId)
     }
 
-    fun onUpgradeTower(worldX: Float, worldY: Float) {
+    fun onUpgradeTower(state: GameUiState, towerId: String) {
         val loop = gameLoop ?: return
+        val tower = state.gameState.tw[towerId] ?: return
         val input = InputState(
-            tap = com.pokemontd.domain.game.FloatPos(worldX, worldY),
+            tap = tower.pp,
             ua = UiAction.UPGRADE
         )
         loop.setInput(input)
     }
 
-    fun onSellTower(worldX: Float, worldY: Float) {
+    fun onSellTower(state: GameUiState, towerId: String) {
         val loop = gameLoop ?: return
+        val tower = state.gameState.tw[towerId] ?: return
         val input = InputState(
-            tap = com.pokemontd.domain.game.FloatPos(worldX, worldY),
+            tap = tower.pp,
             ua = UiAction.SELL
         )
         loop.setInput(input)
@@ -161,6 +203,29 @@ class GameViewModel @Inject constructor(
     fun onRestart() {
         val loop = gameLoop ?: return
         loop.setInput(InputState(ua = UiAction.RESTART))
+    }
+
+    private fun saveProgress() {
+        currentMap?.let { map ->
+            val state = gameLoop?.cur()
+            state?.let { s ->
+                viewModelScope.launch {
+                    val stars = calculateStars(s)
+                    localDataStore.addCompletedLevel(s.map.id)
+                    // TODO: Save stars and other progress
+                }
+            }
+        }
+    }
+
+    private fun calculateStars(state: GameState): Int {
+        // Calculate stars based on lives remaining, waves completed, etc.
+        val livesPercent = state.pl.lives.toFloat() / state.pl.maxL
+        return when {
+            livesPercent >= 0.8f -> 3
+            livesPercent >= 0.5f -> 2
+            else -> 1
+        }
     }
 
     override fun onCleared() {
@@ -183,5 +248,6 @@ data class GameUiState(
     val speed: GameSpd = GameSpd.NORMAL,
     val selectedTowerSpeciesId: Int? = null,
     val showTowerMenu: Boolean = false,
-    val showUpgradeMenu: String? = null
+    val showUpgradeMenu: String? = null,
+    val unlockedTowerSpecies: List<Int> = emptyList()
 )

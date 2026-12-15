@@ -38,6 +38,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.DrawStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -159,10 +162,13 @@ fun CampaignMapCanvas(
     currentLevel: String,
     onLevelClick: (String) -> Unit
 ) {
+    // Create TextMeasurer for drawing text in Canvas
+    val textMeasurer = rememberTextMeasurer()
+    
     Canvas(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
+            .pointerInput(levels, completedLevels) {
                 detectTapGestures(
                     onTap = { offset ->
                         // Check if tap is on a level node
@@ -199,7 +205,8 @@ fun CampaignMapCanvas(
                 level = level,
                 unlocked = unlocked,
                 completed = completed,
-                isCurrent = isCurrent
+                isCurrent = isCurrent,
+                textMeasurer = textMeasurer
             )
         }
     }
@@ -242,7 +249,8 @@ private fun DrawScope.drawLevelNode(
     level: MapData,
     unlocked: Boolean,
     completed: Boolean,
-    isCurrent: Boolean
+    isCurrent: Boolean,
+    textMeasurer: TextMeasurer
 ) {
     val radius = 30f
     val center = Offset(x, y)
@@ -272,6 +280,13 @@ private fun DrawScope.drawLevelNode(
         style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (isCurrent) 4f else 2f)
     )
 
+    // Level number
+    val levelTextLayout = textMeasurer.measure(level.id.removePrefix("level_"), TextStyle(
+        fontSize = 20.sp,
+        color = ComposeColor(0xFFFFFFFF.toInt()),
+        fontWeight = FontWeight.Bold
+    ))
+    drawText(levelTextLayout, topLeft = Offset(x - 8f, y + 6f))
     // Level number - text drawing simplified for debug build
     // TODO: Re-enable text drawing with proper FontFamily.Resolver
 
@@ -287,6 +302,10 @@ private fun DrawScope.drawLevelNode(
 
     // Lock icon for locked
     if (!unlocked) {
+        val lockTextLayout = textMeasurer.measure("🔒", TextStyle(
+            fontSize = 16.sp
+        ))
+        drawText(lockTextLayout, topLeft = Offset(x - 10f, y + radius + 20f))
         // Lock icon placeholder - text drawing simplified for debug build
         // TODO: Re-enable text drawing with proper FontFamily.Resolver
     }

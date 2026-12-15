@@ -45,7 +45,9 @@ data class StatusEffInst(val cond: StatusCondition, var rem: Int, val src: Strin
 data class Projectile(
     val id: String, val src: String, val tgt: String, val start: FloatPos,
     var pos: FloatPos, val target: FloatPos, val spd: Float, val type: ProjectileType,
-    val col: Int, val dmg: Int, val mv: Move, var elapsed: Float = 0f, var hit: Boolean = false
+    val col: Int, val dmg: Int, val mv: Move, val eff: Effectiveness = Effectiveness.NEUTRAL,
+    val crit: Boolean = false,
+    var elapsed: Float = 0f, var hit: Boolean = false
 ) {
     val arrived: Boolean get() = pos.dist(target) < 8f || elapsed > 5f
 }
@@ -92,11 +94,18 @@ data class SpawnGroup(
 enum class Formation { SINGLE, LINE, CLUSTER, SPLIT, V }
 
 @Serializable
+data class TerrainTile(
+    val x: Int,
+    val y: Int,
+    val type: TerrainType
+)
+
+@Serializable
 data class MapData(
     val id: String, val name: String, val w: Int, val h: Int, val ts: Float = 64f,
     val sp: List<GridPos> = emptyList(), val gp: List<GridPos> = emptyList(),
     val pn: List<GridPos> = emptyList(), val bt: List<GridPos> = emptyList(),
-    val ter: Map<GridPos, TerrainType> = emptyMap(), val bg: String = "",
+    val ter: List<TerrainTile> = emptyList(), val bg: String = "",
     val waves: List<Wave> = emptyList(),
     // Campaign map fields
     val x: Float = 0f, val y: Float = 0f,

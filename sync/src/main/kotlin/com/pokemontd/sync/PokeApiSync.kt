@@ -2,17 +2,21 @@ package com.pokemontd.sync
 
 import com.pokemontd.data.pokemon.*
 import com.pokemontd.domain.game.*
-import com.pokemontd.data.pokemon.ProjectileType as DataProjectileType
+import com.pokemontd.domain.game.ProjectileType as DataProjectileType
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.logging.*
 import io.ktor.client.plugins.logging.LogLevel
+import io.ktor.client.plugins.observer.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
+import io.ktor.util.date.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -21,6 +25,8 @@ import kotlinx.serialization.*
 import kotlinx.serialization.json.*
 import java.io.File
 import java.time.Duration
+import java.net.SocketTimeoutException
+import java.net.ConnectException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 
@@ -409,22 +415,29 @@ class RateLimiter(private val maxRequestsPerMinute: Int = 100) {
     private val mutex = Mutex()
     
     suspend fun acquire() {
-        mutex.withLock {
-            val now = System.currentTimeMillis()
-            val cutoff = now - 60_000
-            requestTimes.removeAll { it < cutoff }
-            
-            if (requestTimes.size >= maxRequestsPerMinute) {
-                val oldest = requestTimes.first()
-                val waitTime = (oldest + 60_000) - now
-                if (waitTime > 0) {
-                    delay(waitTime)
+        while (true) {
+            val waitTime = mutex.withLock {
+                val now = System.currentTimeMillis()
+                val cutoff = now - 60_000
+                requestTimes.removeAll { it < cutoff }
+                
+                if (requestTimes.size >= maxRequestsPerMinute) {
+                    val oldest = requestTimes.first()
+                    (oldest + 60_000) - now
+                } else {
+                    requestTimes.add(now)
+                    0L
                 }
-                acquire()
-                return@withLock
             }
             
-            requestTimes.add(now)
+            if (waitTime <= 0) {
+                return
+            }
+            
+            if (waitTime > 0) {
+                delay(waitTime)
+            }
+            // Loop continues and recalculates window after wait
         }
     }
 }
@@ -448,6 +461,11 @@ class PokeApiClient(
         install(Logging) {
             level = LogLevel.INFO
         }
+        install(HttpTimeout) {
+            requestTimeoutMillis = 20_000
+            connectTimeoutMillis = 10_000
+            socketTimeoutMillis = 20_000
+        }
         expectSuccess = false
     }
     
@@ -461,6 +479,7 @@ class PokeApiClient(
             return try {
                 Json { ignoreUnknownKeys = true }.decodeFromString(serializer, cached)
             } catch (e: Exception) {
+                println("  ⚠️ Cache decode failed for $cacheKey, refetching: ${e.message}")
                 cache.remove(cacheKey)
                 getFresh(endpoint, serializer, cacheKey)
             }
@@ -473,16 +492,31 @@ class PokeApiClient(
         rateLimiter.acquire()
         
         val url = "$baseUrl$endpoint"
-        val response: HttpResponse = client.get(url)
+        val response: HttpResponse
+        try {
+            response = client.get(url)
+        } catch (e: Exception) {
+            when (e) {
+                is SocketTimeoutException -> throw RuntimeException("Socket timeout (20s) for $url", e)
+                is ConnectException -> throw RuntimeException("Connection timeout (10s) for $url", e)
+                is kotlinx.coroutines.TimeoutCancellationException -> throw RuntimeException("Request timeout (20s) for $url", e)
+                else -> throw RuntimeException("Network error for $url: ${e.message}", e)
+            }
+        }
         
         val statusCode = response.status.value
         if (statusCode != HttpStatusCode.OK.value) {
-            throw RuntimeException("HTTP $statusCode for $url: ${response.bodyAsText()}")
+            val errorBody = try { response.bodyAsText() } catch (e: Exception) { "N/A" }
+            throw RuntimeException("HTTP $statusCode for $url: $errorBody")
         }
         
         val body = response.bodyAsText()
         cache.put(cacheKey, body)
-        return Json { ignoreUnknownKeys = true }.decodeFromString(serializer, body)
+        return try {
+            Json { ignoreUnknownKeys = true }.decodeFromString(serializer, body)
+        } catch (e: Exception) {
+            throw RuntimeException("JSON parsing error for $url: ${e.message}", e)
+        }
     }
     
     suspend fun getList(endpoint: String): List<PokeApiNamedResource> {
@@ -503,7 +537,12 @@ object TypeMapper {
     private val typeMap = PokemonType.values().associateBy { it.name.lowercase() }
     
     fun fromPokeApiName(name: String): PokemonType? {
-        return typeMap[name.lowercase()]
+        val lower = name.lowercase()
+        val result = typeMap[lower]
+        if (result == null) {
+            println("⚠️ Unknown PokemonType: '$name' (lowercase: '$lower'), returning null")
+        }
+        return result
     }
     
     fun fromPokeApiUrl(url: String): PokemonType? {
@@ -523,7 +562,11 @@ object GrowthRateMapper {
     )
     
     fun fromPokeApiName(name: String): GrowthRate {
-        return map[name.lowercase()] ?: GrowthRate.MED_FAST
+        val lower = name.lowercase()
+        return map[lower] ?: run {
+            println("⚠️ Unknown GrowthRate: '$name' (lowercase: '$lower'), defaulting to MED_FAST")
+            GrowthRate.MED_FAST
+        }
     }
 }
 
@@ -531,7 +574,11 @@ object EggGroupMapper {
     private val map = EggGroup.values().associateBy { it.n.lowercase().replace("_", "-") }
     
     fun fromPokeApiName(name: String): EggGroup {
-        return map[name.lowercase()] ?: EggGroup.NONE
+        val lower = name.lowercase()
+        return map[lower] ?: run {
+            println("⚠️ Unknown EggGroup: '$name' (lowercase: '$lower'), defaulting to NONE")
+            EggGroup.NONE
+        }
     }
 }
 
@@ -557,7 +604,10 @@ object MoveCategoryMapper {
             "physical" -> MoveCategory.PHYSICAL
             "special" -> MoveCategory.SPECIAL
             "status" -> MoveCategory.STATUS
-            else -> MoveCategory.STATUS
+            else -> {
+                println("⚠️ Unknown MoveCategory: '$name', defaulting to STATUS")
+                MoveCategory.STATUS
+            }
         }
     }
 }
@@ -573,7 +623,10 @@ object MoveTargetMapper {
             "random-opponent" -> MoveTarget.RANDOM_OPPONENT
             "all-allies" -> MoveTarget.ALL_ALLIES
             "ally" -> MoveTarget.ALLY
-            else -> MoveTarget.SELECTED_POKEMON_ME_FIRST
+            else -> {
+                println("⚠️ Unknown MoveTarget: '$name', defaulting to SELECTED_POKEMON_ME_FIRST")
+                MoveTarget.SELECTED_POKEMON_ME_FIRST
+            }
         }
     }
 }
@@ -588,14 +641,21 @@ object LearnMethodMapper {
             "evolution" -> LearnMethod.EVOLUTION
             "event" -> LearnMethod.EVENT
             "pre-evolution" -> LearnMethod.PRE_EVOLUTION
-            else -> LearnMethod.LEVEL_UP
+            else -> {
+                println("⚠️ Unknown LearnMethod: '$name', defaulting to LEVEL_UP")
+                LearnMethod.LEVEL_UP
+            }
         }
     }
 }
 
 object EvolutionTriggerMapper {
     fun fromPokeApiName(name: String): EvolutionTrigger {
-        return EvolutionTrigger.parse(name)
+        val parsed = EvolutionTrigger.parse(name)
+        if (parsed == EvolutionTrigger.OTHER && name != "other") {
+            println("⚠️ Unknown EvolutionTrigger: '$name', parsed as OTHER")
+        }
+        return parsed
     }
 }
 
@@ -717,6 +777,13 @@ class PokeApiSync(
     private val allTypes = mutableMapOf<Int, PokeApiType>()
     private val allEvolutionChains = mutableMapOf<Int, PokeApiEvolutionChain>()
     
+    // Track failed requests for reporting
+    private val failedSpecies = mutableMapOf<Int, String>()
+    private val failedPokemon = mutableMapOf<Int, String>()
+    private val failedMoves = mutableMapOf<Int, String>()
+    private val failedAbilities = mutableMapOf<Int, String>()
+    private val failedEvolutionChains = mutableMapOf<Int, String>()
+    
     suspend fun run() {
         println("=== Starting PokeAPI Sync (Gen 1-3) ===")
         
@@ -738,19 +805,38 @@ class PokeApiSync(
         // Fetch evolution chains
         fetchEvolutionChains()
         
-        // Transform and output
-        transformAndOutput()
+        // Report failures
+        reportFailures()
         
-        println("=== Sync Complete ===")
+        // Transform and output (only if we have sufficient data)
+        if (allSpecies.size >= 380 && allPokemon.size >= 380) {
+            transformAndOutput()
+            println("=== Sync Complete ===")
+        } else {
+            println("=== Sync Incomplete - Insufficient Data ===")
+            println("  Species: ${allSpecies.size}/386")
+            println("  Pokemon: ${allPokemon.size}/386")
+            println("  Run sync again to retry failed requests using cached responses.")
+            throw RuntimeException("Insufficient data fetched: ${allSpecies.size} species, ${allPokemon.size} pokemon")
+        }
     }
     
     private suspend fun fetchTypes() {
         println("Fetching types...")
         val typeList = client.getList("/type/")
+        var fetched = 0
         for (typeRef in typeList) {
             if (allTypes.size >= 18) break
-            val type = client.get(typeRef.url.removePrefix("https://pokeapi.co/api/v2"), PokeApiType.serializer())
-            allTypes[type.id] = type
+            try {
+                println("  [TYPE] Fetching ${typeRef.name}...")
+                val type = client.get(typeRef.url.removePrefix("https://pokeapi.co/api/v2"), PokeApiType.serializer())
+                allTypes[type.id] = type
+                fetched++
+                println("  ✓ Fetched type ${type.name} (ID: ${type.id})")
+            } catch (e: Exception) {
+                val errorMsg = classifyError(e)
+                println("  ✗ Failed to fetch type ${typeRef.name}: $errorMsg")
+            }
         }
         println("Fetched ${allTypes.size} types")
     }
@@ -762,51 +848,103 @@ class PokeApiSync(
         var id = 1
         while (consecutiveFailures < maxConsecutiveFailures) {
             try {
+                println("  [ABILITY] Fetching ID $id...")
                 val ability = client.get("/ability/$id/", PokeApiAbility.serializer())
                 val genId = extractIdFromUrl(ability.generation.url) ?: 1
                 if (genId <= 3 || ability.is_main_series) {
                     allAbilities[id] = ability
                 }
                 consecutiveFailures = 0
+                println("  ✓ Fetched ability ${ability.name} (ID: $id)")
             } catch (e: Exception) {
-                println("  Failed to fetch ability $id: ${e.message}")
+                val errorMsg = classifyError(e)
+                println("  ✗ Failed to fetch ability $id: $errorMsg")
+                failedAbilities[id] = errorMsg
                 consecutiveFailures++
                 if (consecutiveFailures >= maxConsecutiveFailures) {
                     println("  Stopping after $maxConsecutiveFailures consecutive failures (last ID: ${id - 1})")
                     break
                 }
             }
+            if (id % 100 == 0) println("  Progress: checked $id abilities, fetched ${allAbilities.size}")
             id++
         }
-        println("Fetched ${allAbilities.size} abilities")
+        println("Fetched ${allAbilities.size} abilities (${failedAbilities.size} failed)")
     }
     
     private suspend fun fetchPokemonSpecies() {
         println("Fetching Pokemon species (Gen 1-3)...")
         for (id in 1..386) {
             try {
+                println("  [SPECIES] Fetching ID $id...")
                 val species = client.get("/pokemon-species/$id/", PokeApiPokemonSpecies.serializer())
                 allSpecies[id] = species
-                if (id % 50 == 0) println("  Fetched $id species...")
+                println("  ✓ Fetched species ${species.name} (ID: $id)")
             } catch (e: Exception) {
-                println("  Failed to fetch species $id: ${e.message}")
+                val errorMsg = classifyError(e)
+                println("  ✗ Failed to fetch species $id: $errorMsg")
+                failedSpecies[id] = errorMsg
             }
+            if (id % 50 == 0) println("  Progress: $id/386 species, ${allSpecies.size} fetched, ${failedSpecies.size} failed")
         }
-        println("Fetched ${allSpecies.size} species")
+        println("Fetched ${allSpecies.size} species (${failedSpecies.size} failed)")
     }
     
     private suspend fun fetchPokemonDetails() {
         println("Fetching Pokemon details...")
         for (id in 1..386) {
             try {
+                println("  [POKEMON] Fetching ID $id...")
                 val pokemon = client.get("/pokemon/$id/", PokeApiPokemon.serializer())
                 allPokemon[id] = pokemon
-                if (id % 50 == 0) println("  Fetched $id pokemon...")
+                println("  ✓ Fetched pokemon ${pokemon.name} (ID: $id)")
             } catch (e: Exception) {
-                println("  Failed to fetch pokemon $id: ${e.message}")
+                val errorMsg = classifyError(e)
+                println("  ✗ Failed to fetch pokemon $id: $errorMsg")
+                failedPokemon[id] = errorMsg
             }
+            if (id % 50 == 0) println("  Progress: $id/386 pokemon, ${allPokemon.size} fetched, ${failedPokemon.size} failed")
         }
-        println("Fetched ${allPokemon.size} pokemon")
+        println("Fetched ${allPokemon.size} pokemon (${failedPokemon.size} failed)")
+    }
+    
+    /**
+     * Classify error type for better diagnostics
+     */
+    private fun classifyError(e: Exception): String {
+        val msg = e.message ?: "Unknown error"
+        val cause = e.cause?.message ?: ""
+        val fullMsg = "$msg${if (cause.isNotBlank()) " | Cause: $cause" else ""}"
+        
+        return when {
+            e is SocketTimeoutException || msg.contains("Socket timeout") || msg.contains("socket timeout") ->
+                "TIMEOUT (socket): $fullMsg"
+            e is ConnectException || msg.contains("Connection timeout") || msg.contains("connect timeout") ->
+                "TIMEOUT (connect): $fullMsg"
+            e is kotlinx.coroutines.TimeoutCancellationException || msg.contains("Request timeout") ->
+                "TIMEOUT (request): $fullMsg"
+            msg.startsWith("HTTP ") ->
+                "HTTP_ERROR: $fullMsg"
+            msg.contains("JSON parsing error") || msg.contains("JsonDecodingException") || msg.contains("SerializationException") ->
+                "JSON_PARSE_ERROR: $fullMsg"
+            msg.contains("Network error") ->
+                "NETWORK_ERROR: $fullMsg"
+            else ->
+                "OTHER_ERROR: $fullMsg"
+        }
+    }
+    
+    private fun reportFailures() {
+        val totalFailed = failedSpecies.size + failedPokemon.size + failedMoves.size + failedAbilities.size + failedEvolutionChains.size
+        if (totalFailed > 0) {
+            println("\n=== FAILURE SUMMARY ===")
+            if (failedSpecies.isNotEmpty()) println("  Species (${failedSpecies.size}): ${failedSpecies.entries.sortedBy { it.key }.map { "${it.key}=${it.value.take(60)}" }.joinToString(", ")}")
+            if (failedPokemon.isNotEmpty()) println("  Pokemon (${failedPokemon.size}): ${failedPokemon.entries.sortedBy { it.key }.map { "${it.key}=${it.value.take(60)}" }.joinToString(", ")}")
+            if (failedMoves.isNotEmpty()) println("  Moves (${failedMoves.size}): ${failedMoves.entries.sortedBy { it.key }.map { "${it.key}=${it.value.take(60)}" }.joinToString(", ")}")
+            if (failedAbilities.isNotEmpty()) println("  Abilities (${failedAbilities.size}): ${failedAbilities.entries.sortedBy { it.key }.map { "${it.key}=${it.value.take(60)}" }.joinToString(", ")}")
+            if (failedEvolutionChains.isNotEmpty()) println("  Evolution Chains (${failedEvolutionChains.size}): ${failedEvolutionChains.entries.sortedBy { it.key }.map { "${it.key}=${it.value.take(60)}" }.joinToString(", ")}")
+            println("=======================\n")
+        }
     }
     
     private suspend fun fetchMoves() {
@@ -825,18 +963,22 @@ class PokeApiSync(
         var fetched = 0
         for (moveId in moveIds.sorted()) {
             try {
+                println("  [MOVE] Fetching ID $moveId...")
                 val move = client.get("/move/$moveId/", PokeApiMove.serializer())
                 val genId = extractIdFromUrl(move.generation.url) ?: 1
                 if (genId <= 3) {
                     allMoves[moveId] = move
                 }
                 fetched++
-                if (fetched % 100 == 0) println("  Fetched $fetched moves...")
+                println("  ✓ Fetched move ${move.name} (ID: $moveId)")
             } catch (e: Exception) {
-                println("  Failed to fetch move $moveId: ${e.message}")
+                val errorMsg = classifyError(e)
+                println("  ✗ Failed to fetch move $moveId: $errorMsg")
+                failedMoves[moveId] = errorMsg
             }
+            if (fetched % 100 == 0) println("  Progress: $fetched/${moveIds.size} moves fetched, ${failedMoves.size} failed")
         }
-        println("Fetched ${allMoves.size} moves (Gen 1-3)")
+        println("Fetched ${allMoves.size} moves (Gen 1-3) (${failedMoves.size} failed)")
     }
     
     private suspend fun fetchEvolutionChains() {
@@ -850,15 +992,22 @@ class PokeApiSync(
         
         println("  Found ${chainIds.size} unique evolution chains")
         
+        var fetched = 0
         for (chainId in chainIds.sorted()) {
             try {
+                println("  [EVOLUTION_CHAIN] Fetching ID $chainId...")
                 val chain = client.get("/evolution-chain/$chainId/", PokeApiEvolutionChain.serializer())
                 allEvolutionChains[chainId] = chain
+                fetched++
+                println("  ✓ Fetched evolution chain $chainId")
             } catch (e: Exception) {
-                println("  Failed to fetch evolution chain $chainId: ${e.message}")
+                val errorMsg = classifyError(e)
+                println("  ✗ Failed to fetch evolution chain $chainId: $errorMsg")
+                failedEvolutionChains[chainId] = errorMsg
             }
+            if (fetched % 20 == 0) println("  Progress: $fetched/${chainIds.size} chains fetched, ${failedEvolutionChains.size} failed")
         }
-        println("Fetched ${allEvolutionChains.size} evolution chains")
+        println("Fetched ${allEvolutionChains.size} evolution chains (${failedEvolutionChains.size} failed)")
     }
     
     private fun transformAndOutput() {
@@ -1577,7 +1726,7 @@ class PokeApiSync(
         return chart.mapValues { it.value.toMap() }.toMap()
     }
     
-    private fun writeJson(filename: String, data: Any) {
+    private inline fun <reified T> writeJson(filename: String, data: T) {
         val json = Json {
             prettyPrint = true
             ignoreUnknownKeys = true
@@ -1585,7 +1734,7 @@ class PokeApiSync(
             coerceInputValues = true
             encodeDefaults = false
         }
-        val output = json.encodeToString(data as Any?)
+        val output = json.encodeToString(serializer<T>(), data)
         File(outputDir, filename).writeText(output)
     }
     
