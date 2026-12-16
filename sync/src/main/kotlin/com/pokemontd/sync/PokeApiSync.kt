@@ -150,9 +150,9 @@ data class PokeApiSprites(
 
 @Serializable
 data class PokeApiOtherSprites(
-    val official_artwork: PokeApiOfficialArtwork?,
-    val dream_world: PokeApiDreamWorld?,
-    val home: PokeApiHomeSprites?
+    val official_artwork: PokeApiOfficialArtwork? = null,
+    val dream_world: PokeApiDreamWorld? = null,
+    val home: PokeApiHomeSprites? = null
 )
 
 @Serializable
@@ -228,7 +228,7 @@ data class PokeApiMove(
     val super_contest_effect: PokeApiNamedResource?,
     val contest_type: PokeApiNamedResource?,
     val contest_effect: PokeApiNamedResource?,
-    val flags: Map<String, Boolean>
+    val flags: Map<String, Boolean> = emptyMap()
 )
 
 @Serializable
@@ -473,29 +473,36 @@ class PokeApiClient(
     
     suspend fun <T : Any> get(endpoint: String, serializer: KSerializer<T>): T {
         val cacheKey = endpoint.replace("/", "_").replace("?", "_")
+        println("  [CACHE] Checking cache for key: $cacheKey (endpoint: $endpoint)")
         
         // Check cache first
         cache.get(cacheKey)?.let { cached ->
+            println("  [CACHE] HIT for $cacheKey, length: ${cached.length}")
             return try {
                 Json { ignoreUnknownKeys = true }.decodeFromString(serializer, cached)
             } catch (e: Exception) {
                 println("  ⚠️ Cache decode failed for $cacheKey, refetching: ${e.message}")
+                println("  [CACHE] Cached content preview: ${cached.take(200).replace("\n", " ")}")
                 cache.remove(cacheKey)
                 getFresh(endpoint, serializer, cacheKey)
             }
         }
         
+        println("  [CACHE] MISS for $cacheKey, fetching fresh")
         return getFresh(endpoint, serializer, cacheKey)
     }
     
     private suspend fun <T : Any> getFresh(endpoint: String, serializer: KSerializer<T>, cacheKey: String): T {
         rateLimiter.acquire()
         
+        println("    [getFresh] endpoint='$endpoint', baseUrl='$baseUrl', cacheKey='$cacheKey'")
         val url = "$baseUrl$endpoint"
+        println("    [getFresh] Full URL: $url")
         val response: HttpResponse
         try {
             response = client.get(url)
         } catch (e: Exception) {
+            println("    [getFresh] EXCEPTION for $url: ${e.message}")
             when (e) {
                 is SocketTimeoutException -> throw RuntimeException("Socket timeout (20s) for $url", e)
                 is ConnectException -> throw RuntimeException("Connection timeout (10s) for $url", e)
@@ -505,18 +512,29 @@ class PokeApiClient(
         }
         
         val statusCode = response.status.value
+        println("    ← HTTP $statusCode for $url")
         if (statusCode != HttpStatusCode.OK.value) {
             val errorBody = try { response.bodyAsText() } catch (e: Exception) { "N/A" }
             throw RuntimeException("HTTP $statusCode for $url: $errorBody")
         }
         
         val body = response.bodyAsText()
-        cache.put(cacheKey, body)
-        return try {
+        val bodyPreview = body.take(300).replace("\n", " ")
+        println("    ← Body preview: $bodyPreview")
+        
+        // Parse JSON first, then cache only on success
+        val parsed = try {
             Json { ignoreUnknownKeys = true }.decodeFromString(serializer, body)
         } catch (e: Exception) {
-            throw RuntimeException("JSON parsing error for $url: ${e.message}", e)
+            // Log the first 200 chars of body for debugging
+            val preview = body.take(200).replace("\n", " ")
+            println("    [getFresh] JSON PARSE ERROR for url=$url, bodyPreview=$preview")
+            throw RuntimeException("JSON parsing error for $url: ${e.message} | Body preview: $preview", e)
         }
+        
+        // Only cache successfully parsed responses
+        cache.put(cacheKey, body)
+        return parsed
     }
     
     suspend fun getList(endpoint: String): List<PokeApiNamedResource> {
@@ -546,7 +564,15 @@ object TypeMapper {
     }
     
     fun fromPokeApiUrl(url: String): PokemonType? {
+        if (url.isBlank()) {
+            println("⚠️ Empty URL passed to fromPokeApiUrl, returning null")
+            return null
+        }
         val name = url.substringAfterLast("/").removeSuffix("/")
+        if (name.isBlank()) {
+            println("⚠️ Extracted empty name from URL: '$url', returning null")
+            return null
+        }
         return fromPokeApiName(name)
     }
 }
@@ -555,10 +581,13 @@ object GrowthRateMapper {
     private val map = mapOf(
         "fast" to GrowthRate.FAST,
         "medium-fast" to GrowthRate.MED_FAST,
+        "medium" to GrowthRate.MED_FAST,  // Alias for medium-fast
         "medium-slow" to GrowthRate.MED_SLOW,
         "slow" to GrowthRate.SLOW,
         "erratic" to GrowthRate.ERRATIC,
-        "fluctuating" to GrowthRate.FLUCT
+        "fluctuating" to GrowthRate.FLUCT,
+        "slow-then-very-fast" to GrowthRate.FLUCT,  // Gen 7+ growth rate
+        "fast-then-very-slow" to GrowthRate.ERRATIC  // Gen 8+ growth rate
     )
     
     fun fromPokeApiName(name: String): GrowthRate {
@@ -571,7 +600,17 @@ object GrowthRateMapper {
 }
 
 object EggGroupMapper {
-    private val map = EggGroup.values().associateBy { it.n.lowercase().replace("_", "-") }
+    private val map = EggGroup.values().associateBy { it.n.lowercase().replace("_", "-") } + 
+        mapOf(
+            "no-eggs" to EggGroup.NO_EGGS,
+            "ground" to EggGroup.FIELD,  // 'ground' maps to Field egg group
+            "water1" to EggGroup.WATER1,
+            "water2" to EggGroup.WATER2,
+            "water3" to EggGroup.WATER3,
+            "indeterminate" to EggGroup.AMORPHOUS,  // 'indeterminate' is same as Amorphous
+            "plant" to EggGroup.GRASS,  // 'plant' is same as Grass
+            "humanshape" to EggGroup.HUMAN  // 'humanshape' is same as Human-Like
+        )
     
     fun fromPokeApiName(name: String): EggGroup {
         val lower = name.lowercase()
@@ -1542,7 +1581,10 @@ class PokeApiSync(
         pokemon: PokeApiPokemon,
         moveLookup: Map<Int, Move>
     ): PokemonSpecies {
-        val types = pokemon.types.map { TypeMapper.fromPokeApiUrl(it.type.url)!! }.distinct()
+        val types = pokemon.types.mapNotNull { it.type.name?.let { TypeMapper.fromPokeApiName(it) } }.distinct()
+        if (types.isEmpty()) {
+            println("⚠️ Pokemon ${pokemon.name} (ID: ${pokemon.id}) has no valid types, defaulting to NORMAL")
+        }
         val baseStats = BaseStats(
             hp = pokemon.stats.find { it.stat.name == "hp" }?.base_stat ?: 0,
             attack = pokemon.stats.find { it.stat.name == "attack" }?.base_stat ?: 0,

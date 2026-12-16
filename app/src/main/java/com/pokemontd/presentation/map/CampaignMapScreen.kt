@@ -18,8 +18,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 // import androidx.compose.ui.graphics.clip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +68,17 @@ fun CampaignMapScreen(
     onLevelSelected: (String) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    
+    // Show error screen if data is missing
+    uiState.dataError?.let { error ->
+        ErrorScreen(
+            title = "Campaign Data Missing",
+            message = error,
+            onExit = { /* handled by parent */ }
+        )
+        return
+    }
+    
     val levels = uiState.levels
 
     androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
@@ -416,6 +430,68 @@ fun LevelPreviewDialog(
                     ) {
                         Text(if (isUnlocked) "Play" else "Locked")
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ErrorScreen(
+    title: String,
+    message: String,
+    onExit: () -> Unit
+) {
+    androidx.compose.foundation.layout.Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.fillMaxSize().background(ComposeColor(0xCC000000))
+        )
+        
+        Card(
+            modifier = Modifier.padding(32.dp).width(320.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Filled.Error,
+                    contentDescription = "Error",
+                    tint = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(48.dp)
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
+                
+                Text(
+                    text = title,
+                    style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(12.dp))
+                
+                Text(
+                    text = message,
+                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(24.dp))
+                
+                Text(
+                    text = "Run './gradlew :sync:run' to generate game data from PokeAPI,\nor ensure assets are bundled in the APK.",
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    textAlign = TextAlign.Center
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(24.dp))
+                
+                Button(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
+                    Text("Exit")
                 }
             }
         }

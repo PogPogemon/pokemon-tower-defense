@@ -8,6 +8,7 @@ import com.pokemontd.domain.game.MapData
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -22,8 +23,19 @@ class CampaignViewModel @Inject constructor(
     val uiState = _uiState.asStateFlow()
 
     init {
-        loadProgress()
-        loadLevels()
+        // Validate assets early - fail fast with clear error
+        viewModelScope.launch {
+            try {
+                gameDataRepository.validateAssetsOrThrow()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(dataError = e.message ?: "Missing game data") }
+                return@launch
+            }
+            
+            loadProgress()
+            loadLevels()
+            observeProgress()
+        }
     }
 
     private fun loadProgress() {
@@ -33,7 +45,8 @@ class CampaignViewModel @Inject constructor(
                 completedLevels = progress.completedLevels,
                 currentLevel = progress.currentLevel,
                 totalStars = progress.totalStars,
-                unlockedTowers = progress.unlockedTowers
+                unlockedTowers = progress.unlockedTowers,
+                levelStars = progress.levelStars
             ) }
         }
     }
@@ -45,6 +58,20 @@ class CampaignViewModel @Inject constructor(
         }
     }
 
+    private fun observeProgress() {
+        viewModelScope.launch {
+            localDataStore.campaignProgressFlow.collect { progress ->
+                _uiState.update { it.copy(
+                    completedLevels = progress.completedLevels,
+                    currentLevel = progress.currentLevel,
+                    totalStars = progress.totalStars,
+                    unlockedTowers = progress.unlockedTowers,
+                    levelStars = progress.levelStars
+                ) }
+            }
+        }
+    }
+
     fun onLevelSelected(levelId: String) {
         if (isLevelUnlocked(levelId)) {
             _uiState.update { it.copy(selectedLevel = levelId, showLevelPreview = true) }
@@ -52,17 +79,27 @@ class CampaignViewModel @Inject constructor(
     }
 
     fun onLevelPreviewConfirmed() {
-        _uiState.update { it.copy(showLevelPreview = false) }
+        _uiState.update { it.copy(showLevelPreview = false, selectedLevel = null) }
+    }
+
+    fun onLevelPreviewDismissed() {
+        _uiState.update { it.copy(showLevelPreview = false, selectedLevel = null) }
     }
 
     fun isLevelUnlocked(levelId: String): Boolean {
         if (levelId == "level_1") return true
-        val levelNum = levelId.removePrefix("level_").toIntOrNull() ?: 1
-        return uiState.value.completedLevels.contains("level_${levelNum - 1}")
+        val levels = uiState.value.levels
+        val level = levels.find { it.id == levelId } ?: return false
+        // Check if all required levels are completed
+        return level.requires.all { req -> uiState.value.completedLevels.contains(req) }
     }
 
     fun getLevelStars(levelId: String): Int {
         return uiState.value.levelStars[levelId] ?: 0
+    }
+
+    fun getUnlockedTowerSpecies(): Set<Int> {
+        return uiState.value.unlockedTowers
     }
 }
 
@@ -74,5 +111,6 @@ data class CampaignUiState(
     val levelStars: Map<String, Int> = emptyMap(),
     val selectedLevel: String? = null,
     val showLevelPreview: Boolean = false,
-    val levels: List<MapData> = emptyList()
+    val levels: List<MapData> = emptyList(),
+    val dataError: String? = null
 )

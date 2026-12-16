@@ -131,7 +131,7 @@ object GameEngine {
         return s.copy(cw = s.cw + 1, wp = 0f, wt = 0f, sq = buildQ(w, s.map))
     }
 
-    private fun restart(s: GameState): GameState {
+    internal fun restart(s: GameState): GameState {
         return GameState(
             map = s.map,
             pl = Player(cur = s.map.startCurrency, lives = s.map.startLives),
@@ -158,8 +158,8 @@ object GameEngine {
         val w = s.map.waves.getOrNull(s.cw - 1)
         // Advance wave early if queue is empty and no enemies remain
         if (w != null && s.sq.isEmpty() && s.en.isEmpty()) return nextWave(s.copy(wt = 0f))
-        // Also advance if time limit reached and field is clear
-        if (w != null && t >= w.tl && s.sq.isEmpty() && s.en.isEmpty()) return nextWave(s.copy(wt = 0f))
+        // Note: time-limit forced advance (t >= w.tl) removed as redundant;
+        // wave only advances when queue and field are clear.
         return s.copy(wt = t)
     }
 
@@ -179,7 +179,6 @@ object GameEngine {
         val sp = m.sp.getOrElse(t.pi) { m.sp.firstOrNull() ?: GridPos(0, 0) }
         val spc = data.species[t.spId] ?: return null
         val st = StatCalculator.calc(spc.baseStats, t.ivs, EVs.ZERO, t.lvl, t.nat)
-        val defenseStats = StatCalculator.calc(spc.baseStats, t.ivs, EVs.ZERO, t.lvl, t.nat)
         // Speed: tiles per second, based on base Speed stat (0.5 - 3 tiles/sec)
         val speed = (st.speed / 100f).coerceIn(0.5f, 3.0f)
         return Enemy(
@@ -187,9 +186,8 @@ object GameEngine {
             t.spId, t.lvl, st.hp, st.hp,
             sp.toF() * 64f + FloatPos(32f, 32f), // start at tile center
             0, 0f, speed,
-            boss = t.boss
-        ).copy(
-            // We'll compute defense on the fly in DamageCalculator
+            boss = t.boss,
+            ivs = t.ivs, nat = t.nat, abil = t.abil, mvs = t.mvs
         )
     }
 
@@ -254,7 +252,7 @@ object GameEngine {
                 val p = fire(nt, tgt, s, data)
                 p?.let {
                     prj[it.id] = it
-                    nt = nt.copy(cd = nt.maxCd, tgt = tgt.id, totDmg = nt.totDmg + it.dmg)
+                    nt = nt.copy(cd = nt.maxCd, tgt = tgt.id)
                 }
             }
             tw[id] = nt
@@ -279,14 +277,12 @@ object GameEngine {
         val ins = t.inst
         val mv = pick(ins, tgt, data)
         val spc = data.species[tgt.spId] ?: return null
-        val enemyStats = StatCalculator.calc(spc.baseStats, IVs.ZERO, EVs.ZERO, tgt.lvl, Nature.HARDY)
-        val ei = EnemyInstance(
-            spc, tgt.lvl, IVs.ZERO, EVs.ZERO, Nature.HARDY, Abilities.NO_ABILITY,
-            spc.types, tgt.hp, tgt.maxHp, enemyStats.defense, enemyStats.specialDefense
-        )
+        // Use enemy's actual IVs, nature, ability for accurate damage calculation
+        val ei = tgt.toEnemyInstance(spc)
         val res = DamageCalculator.calc(ins, ei, mv, BattleContext())
         val col = typeCol(mv.type)
         // Projectile follows target's current position
+        // Store damage but don't add to tower.totDmg here - only count on hit in projs()
         return Projectile(UUID.randomUUID().toString(), t.id, tgt.id, t.pp, t.pp, tgt.pos, ins.sp.projSpd * 64f, GameProjectileType.BASIC, col, res.dmg, mv, eff = res.eff, crit = res.crit)
     }
 
@@ -310,6 +306,10 @@ object GameEngine {
         var dn = s.dmgNums.toMutableList()
         var pt = s.parts.toMutableList()
         var tw = s.tw.toMutableMap()
+        
+        // Track enemies that die this tick to avoid double-counting kills
+        val killedThisTick = mutableSetOf<String>()
+        
         for ((id, p) in s.prj) {
             val t = en[p.tgt]
             // Follow target's current position
@@ -323,18 +323,29 @@ object GameEngine {
                 p.copy(elapsed = p.elapsed + dt)
             }
             val target = en[np.tgt]
-            if (target != null && np.arrived) {
+            // Skip projectiles aimed at enemies that are already dead (0 HP) or killed this tick
+            if (target == null || target.dead || killedThisTick.contains(np.tgt)) {
+                pr.remove(id)
+                continue
+            }
+            if (np.arrived) {
                 val dmg = np.dmg
                 val nt = target.copy(hp = max(0, target.hp - dmg))
                 en[np.tgt] = nt
                 // Use actual crit and effectiveness from projectile
                 dn.add(DmgNum(UUID.randomUUID().toString(), target.pos, dmg, np.crit, np.eff))
                 pt.addAll(hitParts(target.pos, np.col, np.mv.type))
-                // Increment tower kills and totDmg
+                // Increment tower totDmg on hit (not on fire)
                 val tower = tw[np.src]
                 tower?.let { towerCopy ->
-                    val newKills = if (nt.dead) towerCopy.kills + 1 else towerCopy.kills
-                    tw[np.src] = towerCopy.copy(kills = newKills, totDmg = towerCopy.totDmg + dmg)
+                    tw[np.src] = towerCopy.copy(totDmg = towerCopy.totDmg + dmg)
+                }
+                // Count kill only once per enemy
+                if (nt.dead && !killedThisTick.contains(np.tgt)) {
+                    killedThisTick.add(np.tgt)
+                    tower?.let { towerCopy ->
+                        tw[np.src] = towerCopy.copy(kills = towerCopy.kills + 1)
+                    }
                 }
                 pr.remove(id)
             } else if (np.elapsed > 5f || target == null) pr.remove(id) else pr[id] = np
@@ -349,7 +360,13 @@ object GameEngine {
         return if (d <= md) p.target else p.pos + (to / d) * md
     }
 
-    private fun status(s: GameState, dt: Float): GameState = s
+    private fun status(s: GameState, dt: Float): GameState {
+        // TODO: Implement status effects (burn, poison, paralysis, etc.)
+        // - Process StatusEffInst on enemies/towers
+        // - Apply damage over time
+        // - Handle status removal/decay
+        return s
+    }
 
     private fun dmgNums(s: GameState, dt: Float): GameState = s.copy(dmgNums = s.dmgNums.filter { it.life < it.maxL }.map { it.copy(life = it.life + dt) })
 

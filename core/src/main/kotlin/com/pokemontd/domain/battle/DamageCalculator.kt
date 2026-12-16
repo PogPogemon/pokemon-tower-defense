@@ -59,8 +59,13 @@ object DamageCalculator {
         dmg = floor(dmg * om).toInt()
         bd.om = om
 
-        dmg = max(1, dmg)
-        return DamageResult(dmg, Effectiveness.fromMultiplier(TypeChart.getEffectiveness(m.type, d.ct)), crit, bd)
+        // Immune matchups deal 0 damage, others deal at least 1
+        if (bd.te == Effectiveness.IMMUNE) {
+            dmg = 0
+        } else {
+            dmg = max(1, dmg)
+        }
+        return DamageResult(dmg, bd.te, crit, bd)
     }
 
     private fun base(l: Int, p: Int, a: Int, d: Int): Int {
@@ -98,9 +103,9 @@ object DamageCalculator {
     }
 
     private fun critical(a: TowerInstance, d: EnemyInstance, m: Move, c: BattleContext): Pair<Boolean, Double> {
-        if (MoveFlag.ALWAYS_CRIT in m.flags) return true to 1.5
-        // Shell Armor and Battle Armor prevent crits
+        // Shell Armor and Battle Armor prevent crits (including ALWAYS_CRIT moves)
         if (d.abil.id in setOf(Abilities.BATTLE_ARMOR.id, Abilities.SHELL_ARMOR.id)) return false to 1.0
+        if (MoveFlag.ALWAYS_CRIT in m.flags) return true to 1.5
         var cs = 0
         cs += if (MoveFlag.HIGH_CRIT in m.flags) 1 else 0
         cs += c.critChance
@@ -161,10 +166,8 @@ object DamageCalculator {
                 if (bt == m.type.id && TypeChart.getEffectiveness(m.type, d.ct) > 1.0) mod *= 0.5
             }
         }
-        return mod * terrain(m.type)
+        return mod
     }
-
-    private fun terrain(t: PokemonType): Double = 1.0
 
     fun est(a: TowerInstance, d: EnemyInstance, m: Move, c: BattleContext = BattleContext()): Int = calc(a, d, m, c.copy(randomize = false)).dmg
     fun range(a: TowerInstance, d: EnemyInstance, m: Move, c: BattleContext = BattleContext()): IntRange {

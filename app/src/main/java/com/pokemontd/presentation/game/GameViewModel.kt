@@ -12,6 +12,7 @@ import com.pokemontd.domain.game.InputState
 import com.pokemontd.domain.game.MapData
 import com.pokemontd.domain.game.UiAction
 import com.pokemontd.domain.game.GameSpd
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -31,17 +32,45 @@ class GameViewModel @Inject constructor(
 
     private var currentMap: MapData? = null
     private var gameLoop: GameLoop? = null
+    private var observerJob: Job? = null
+    private var hasSavedWin = false
+    private var cachedUnlockedTowers = emptySet<Int>()
+
+    init {
+        // Validate assets early - fail fast with clear error
+        viewModelScope.launch {
+            try {
+                gameDataRepository.validateAssetsOrThrow()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(dataError = e.message ?: "Missing game data") }
+                return@launch
+            }
+            
+            // Observe campaign progress for tower unlocks
+            localDataStore.campaignProgressFlow.collect { progress ->
+                cachedUnlockedTowers = progress.unlockedTowers
+                updateUnlockedTowerSpecies()
+            }
+        }
+    }
+
+    private fun updateUnlockedTowerSpecies() {
+        _uiState.update { current ->
+            val state = current.gameState
+            val placedSpecies = state.tw.values
+                .map { it.inst.sp.id }
+                .distinct()
+            val starterSpecies = currentMap?.unlockTower?.let { listOf(it) } ?: emptyList()
+            val allUnlocked = (cachedUnlockedTowers + placedSpecies + starterSpecies).distinct().sorted()
+            current.copy(unlockedTowerSpecies = allUnlocked)
+        }
+    }
 
     private fun observeGameLoop() {
-        viewModelScope.launch {
+        observerJob?.cancel()
+        observerJob = viewModelScope.launch {
             val loop = gameLoop ?: return@launch
             loop.stateFlow.collect { state ->
-                // Determine unlocked tower species from placed towers
-                val unlockedSpecies = state.tw.values
-                    .map { it.inst.sp.id }
-                    .distinct()
-                    .sorted()
-                
                 _uiState.update { it.copy(
                     gameState = state,
                     isGameOver = state.over,
@@ -50,12 +79,19 @@ class GameViewModel @Inject constructor(
                     totalWaves = currentMap?.waves?.size ?: 0,
                     currency = state.pl.cur,
                     lives = state.pl.lives,
-                    speed = state.spd,
-                    unlockedTowerSpecies = unlockedSpecies
+                    speed = state.spd
                 ) }
-                // Save progress on win
-                if (state.win && !state.over) {
-                    saveProgress()
+                // Update unlocked species when towers are placed/sold
+                updateUnlockedTowerSpecies()
+                
+                // Save progress exactly once on win
+                if (state.over && state.win && !hasSavedWin) {
+                    hasSavedWin = true
+                    saveProgress(state)
+                }
+                // Reset save flag when game restarts
+                if (!state.over) {
+                    hasSavedWin = false
                 }
             }
         }
@@ -63,9 +99,15 @@ class GameViewModel @Inject constructor(
 
     fun startLevel(levelId: String) {
         viewModelScope.launch {
+            // Idempotent: if already on this level, do nothing
+            if (currentMap?.id == levelId && gameLoop != null) return@launch
+
             // Stop existing loop if any
             gameLoop?.stop()
+            observerJob?.cancel()
             gameLoop = null
+            currentMap = null
+            hasSavedWin = false
 
             currentMap = gameDataRepository.getLevel(levelId)
             currentMap?.let { map ->
@@ -114,14 +156,14 @@ class GameViewModel @Inject constructor(
             loop.setInput(input)
             _uiState.update { it.copy(showUpgradeMenu = towerAtTap.id) }
         } else if (state.selectedTowerSpeciesId != null) {
-            // Tap on empty space with tower selected - place tower
+            // Tap on empty space with tower selected - attempt to place tower
             val input = InputState(
                 tap = com.pokemontd.domain.game.FloatPos(worldX, worldY),
                 ua = UiAction.PLACE
             )
             loop.setInput(input)
-            // Deselect after placing
-            _uiState.update { it.copy(selectedTowerSpeciesId = null) }
+            // NOTE: Don't deselect here - let the game engine determine if placement succeeded
+            // The selection will be cleared in observeGameLoop when state updates, or on explicit cancel
         }
         // Else: tap on empty space with no tower selected - do nothing
     }
@@ -152,7 +194,7 @@ class GameViewModel @Inject constructor(
 
     fun onSpeedChanged(speed: GameSpd) {
         gameLoop?.setSpeed(speed)
-        _uiState.update { it.copy(speed = speed) }
+        // UI speed is now driven by observeGameLoop from gameLoop.stateFlow
     }
 
     fun onPause() {
@@ -203,17 +245,20 @@ class GameViewModel @Inject constructor(
     fun onRestart() {
         val loop = gameLoop ?: return
         loop.setInput(InputState(ua = UiAction.RESTART))
+        hasSavedWin = false
     }
 
-    private fun saveProgress() {
+    private fun saveProgress(state: GameState) {
         currentMap?.let { map ->
-            val state = gameLoop?.cur()
-            state?.let { s ->
-                viewModelScope.launch {
-                    val stars = calculateStars(s)
-                    localDataStore.addCompletedLevel(s.map.id)
-                    // TODO: Save stars and other progress
-                }
+            viewModelScope.launch {
+                val stars = calculateStars(state)
+                localDataStore.addCompletedLevel(
+                    levelId = map.id,
+                    stars = stars,
+                    rewardCurrency = map.rewardCurrency,
+                    unlockTower = map.unlockTower,
+                    levels = gameDataRepository.getCampaignLevels()
+                )
             }
         }
     }
@@ -230,6 +275,7 @@ class GameViewModel @Inject constructor(
 
     override fun onCleared() {
         gameLoop?.stop()
+        observerJob?.cancel()
         super.onCleared()
     }
 }
@@ -249,5 +295,6 @@ data class GameUiState(
     val selectedTowerSpeciesId: Int? = null,
     val showTowerMenu: Boolean = false,
     val showUpgradeMenu: String? = null,
-    val unlockedTowerSpecies: List<Int> = emptyList()
+    val unlockedTowerSpecies: List<Int> = emptyList(),
+    val dataError: String? = null
 )

@@ -7,6 +7,8 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.math.max
 import kotlin.math.min
 
+import com.pokemontd.domain.game.UiAction
+
 inline fun <T> ReentrantLock.withLock(action: () -> T): T {
     lock()
     try {
@@ -21,14 +23,17 @@ class GameLoop(
     private val gameData: GameEngine.GameData,
     private val fps: Int = 60
 ) {
+    @Volatile
     private var _st: GameState = init
     private var _run = false
+    @Volatile
     private var _spd = GameSpd.NORMAL
     private var _prevSpd = GameSpd.NORMAL // remember speed before pause
     private var job: Job? = null
     private var last = 0L
     private var acc = 0.0
     private var pendInp = InputState()
+    private var pendingInput: InputState? = null
     private val mutex = ReentrantLock()
     
     // StateFlow for state observation
@@ -49,7 +54,9 @@ class GameLoop(
             _run = true
             last = System.nanoTime()
             acc = 0.0
-            job = CoroutineScope(Dispatchers.Default).launch { loop() }
+            job = CoroutineScope(Dispatchers.Default).launch { 
+                loop() 
+            }
         } finally {
             mutex.unlock()
         }
@@ -71,6 +78,8 @@ class GameLoop(
         try {
             _prevSpd = _spd
             _spd = GameSpd.PAUSED
+            _st = _st.copy(spd = GameSpd.PAUSED)
+            _stateFlow.value = _st
         } finally {
             mutex.unlock()
         }
@@ -80,6 +89,8 @@ class GameLoop(
         mutex.lock()
         try {
             _spd = _prevSpd
+            _st = _st.copy(spd = _prevSpd)
+            _stateFlow.value = _st
         } finally {
             mutex.unlock()
         }
@@ -90,6 +101,8 @@ class GameLoop(
         try {
             if (s != GameSpd.PAUSED) _prevSpd = s
             _spd = s
+            _st = _st.copy(spd = s)
+            _stateFlow.value = _st
         } finally {
             mutex.unlock()
         }
@@ -97,7 +110,16 @@ class GameLoop(
     
     fun setInput(i: InputState) { 
         mutex.lock()
-        try { pendInp = i } finally { mutex.unlock() }
+        try { 
+            // Handle RESTART immediately if game is over, bypassing the loop
+            if (i.ua == UiAction.RESTART && _st.over) {
+                _st = GameEngine.restart(_st).copy(gt = _st.gt)
+                _spd = GameSpd.NORMAL
+                _stateFlow.value = _st
+            } else {
+                pendInp = i 
+            }
+        } finally { mutex.unlock() }
     }
     
     fun setSelectedSpecies(speciesId: Int?) { 
@@ -110,31 +132,57 @@ class GameLoop(
         }
     }
     
-    fun cur(): GameState = _st
+    fun cur(): GameState {
+        mutex.lock()
+        try {
+            return _st
+        } finally {
+            mutex.unlock()
+        }
+    }
     
     fun setState(s: GameState) { 
         mutex.lock()
         try {
-            _st = s
-            _stateFlow.value = s
+            var newState = s
+            // Auto-pause if game is over
+            if (s.over) {
+                newState = s.copy(spd = GameSpd.PAUSED)
+            }
+            _st = newState
+            _spd = newState.spd
+            _stateFlow.value = newState
         } finally {
             mutex.unlock()
         }
     }
 
     private suspend fun loop() {
+        var pendingInput: InputState? = null
+        var hasInputThisFrame = false
+        
         while (true) {
-            val snapshot: Snapshot = mutex.withLock {
+            // Take snapshot under lock
+            val snapshot = mutex.withLock {
                 if (!_run) return@loop
                 val inp = pendInp
                 pendInp = InputState()
-                Snapshot(_run, _spd, inp, _st)
+                // Merge with any pending input from previous pause
+                val pending = pendingInput
+                val mergedInp = if (pending != null && pending.ua != null && inp.ua == null) {
+                    // Preserve pending action and its data (tap, etc.), but update other fields from current input
+                    pending.copy(ds = inp.ds, dc = inp.dc, dd = inp.dd, drag = inp.drag, pz = inp.pz, cam = inp.cam)
+                } else inp
+                pendingInput = null
+                val spd = _spd
+                val st = _st
+                Snapshot(_run, spd, mergedInp, st)
             }
             
             val run = snapshot.run
             val spd = snapshot.spd
             val inp = snapshot.inp
-            val st = snapshot.st
+            var st = snapshot.st
             if (!run) return
             
             val n = System.nanoTime()
@@ -143,13 +191,45 @@ class GameLoop(
             val sft = ft * spd.m
             acc += sft
             
+            // Process RESTART immediately, even when paused
+            if (inp.ua == UiAction.RESTART) {
+                mutex.withLock {
+                    _st = GameEngine.restart(st).copy(gt = st.gt + ft.toFloat())
+                    _stateFlow.value = _st
+                    _spd = GameSpd.NORMAL
+                }
+                pendingInput = null
+                acc = 0.0
+                continue
+            }
+            
+            // If paused, store input for later processing and wait
+            if (spd == GameSpd.PAUSED) {
+                pendingInput = inp
+                delay(16) // ~60fps polling while paused
+                acc = 0.0
+                continue
+            }
+            
+            var firstTick = true
+            var tickRan = false
+            var currentInput = inp
             while (acc >= FIXED_DT) {
-                val ns = GameEngine.update(st, FIXED_DT.toFloat(), inp, gameData)
+                // Use current state for the tick, apply input only on first tick
+                val ns = GameEngine.update(st, FIXED_DT.toFloat(), currentInput, gameData)
+                currentInput = InputState() // Only apply input on first tick
                 
                 mutex.lock()
                 try {
+                    // If another mutation happened (setSelectedSpecies, setState, RESTART), 
+                    // we need to rebase our computation on the latest state
+                    if (ns !== st) {
+                        st = ns
+                    }
                     _st = ns
                     _stateFlow.value = ns
+                    st = ns
+                    
                     if (ns.over) {
                         // Don't stop the loop on game over - allow RESTART
                         // Just pause the simulation
@@ -159,7 +239,14 @@ class GameLoop(
                     mutex.unlock()
                 }
                 acc -= FIXED_DT
+                tickRan = true
             }
+            
+            // If no tick ran this frame, preserve input for next frame
+            if (!tickRan && inp.ua != null) {
+                pendingInput = inp
+            }
+            
             if (acc < FIXED_DT) delay(1)
         }
     }

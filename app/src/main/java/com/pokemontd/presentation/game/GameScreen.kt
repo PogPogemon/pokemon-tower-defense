@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Forward10
@@ -95,8 +96,18 @@ fun GameScreen(
     viewModel: GameViewModel,
     onExit: () -> Unit
 ) {
-    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    
+    // Show error screen if data is missing
+    uiState.dataError?.let { error ->
+        ErrorScreen(
+            title = "Game Data Missing",
+            message = error,
+            onExit = onExit
+        )
+        return
+    }
+    
     val gameState = uiState.gameState
     
     var cameraOffset by remember { mutableStateOf(FloatPos(0f, 0f)) }
@@ -120,19 +131,22 @@ fun GameScreen(
                 viewModel.onTap(worldX, worldY)
             },
             onPan = { dx, dy ->
+                // dx, dy are already in screen coordinates (not divided by zoom)
                 cameraOffset = FloatPos(
-                    (cameraOffset.x - dx / cameraZoom).coerceIn(-worldWidth, worldWidth),
-                    (cameraOffset.y - dy / cameraZoom).coerceIn(-worldHeight, worldHeight)
+                    (cameraOffset.x - dx).coerceIn(-worldWidth, worldWidth),
+                    (cameraOffset.y - dy).coerceIn(-worldHeight, worldHeight)
                 )
             },
             onZoom = { zoomFactor, centerX, centerY ->
                 val oldZoom = cameraZoom
                 val newZoom = (cameraZoom * zoomFactor).coerceIn(0.5f, 2.5f)
                 cameraZoom = newZoom
-                // Adjust offset to zoom around center point - use OLD zoom for calculation
+                // Adjust offset to zoom around pinch center (centroid) - keep world point under fingers fixed
+                // world = screen / zoom + cameraOffset
+                // centroid is in screen coordinates
                 cameraOffset = FloatPos(
-                    cameraOffset.x + (centerX / oldZoom - centerX / newZoom),
-                    cameraOffset.y + (centerY / oldZoom - centerY / newZoom)
+                    cameraOffset.x + centerX * (1f / oldZoom - 1f / newZoom),
+                    cameraOffset.y + centerY * (1f / oldZoom - 1f / newZoom)
                 )
             }
         )
@@ -193,15 +207,16 @@ fun GameCanvas(
             // Tap gestures
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onTap = { offset ->
+                    onTap = { tapOffset ->
                         val zoom = cameraZoomRef.value
-                        val offset = cameraOffsetRef.value
+                        val cameraOffset = cameraOffsetRef.value
                         // Inverse transform: screen -> world
-                        // Canvas applies: translate(-offset*zoom) then scale(zoom)
-                        // Screen = world * zoom - offset * zoom^2
-                        // World = screen / zoom + offset * zoom
-                        val worldX = offset.x / zoom + offset.x * zoom
-                        val worldY = offset.y / zoom + offset.y * zoom
+                        // Canvas applies: translate(-cameraOffset * cameraZoom) then scale(cameraZoom) with pivot at center
+                        // With pivot at center: screen = (world - cameraOffset) * zoom + center
+                        // With pivot at Offset.Zero: screen = (world - cameraOffset) * zoom
+                        // Inverse: world = screen / zoom + cameraOffset
+                        val worldX = tapOffset.x / zoom + cameraOffset.x
+                        val worldY = tapOffset.y / zoom + cameraOffset.y
                         onTap(worldX, worldY)
                     }
                 )
@@ -209,13 +224,11 @@ fun GameCanvas(
             // Pan and zoom gestures
             .pointerInput(Unit) {
                 detectTransformGestures(
-                    onGesture = { _, pan, zoom, _ ->
-                        // Pan: move camera
-                        val dx = pan.x / cameraZoomRef.value
-                        val dy = pan.y / cameraZoomRef.value
-                        onPan(dx, dy)
-                        // Zoom around pinch center
-                        onZoom(zoom, 0f, 0f)
+                    onGesture = { centroid, pan, zoom, _ ->
+                        // Pan: move camera (pan is in screen coordinates, already divided by zoom in detectTransformGestures)
+                        onPan(pan.x, pan.y)
+                        // Zoom around pinch center (centroid is in screen coordinates)
+                        onZoom(zoom, centroid.x, centroid.y)
                     }
                 )
             }
@@ -227,7 +240,7 @@ fun GameCanvas(
         
         // Translate canvas for camera
         translate(left = -cameraOffset.x * cameraZoom, top = -cameraOffset.y * cameraZoom) {
-            scale(scaleX = cameraZoom, scaleY = cameraZoom) {
+            scale(scaleX = cameraZoom, scaleY = cameraZoom, pivot = Offset.Zero) {
                 // Draw grid
                 drawGrid(width, height, tileSize)
                 
@@ -736,8 +749,8 @@ fun BottomBar(
     unlockedSpecies: List<Int>,
     onTowerSelected: (Int) -> Unit
 ) {
-    // Default fallback species if none unlocked yet
-    val speciesToShow = if (unlockedSpecies.isNotEmpty()) unlockedSpecies else listOf(25, 4, 7, 1, 133)
+    // Use unlocked species from ViewModel (campaign progress + placed towers + level starter)
+    val speciesToShow = unlockedSpecies
     
     Card(
         modifier = Modifier
@@ -951,6 +964,68 @@ fun GameOverOverlay(
                     Button(onClick = onExit, modifier = Modifier.weight(1f), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer)) {
                         Text("Exit")
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ErrorScreen(
+    title: String,
+    message: String,
+    onExit: () -> Unit
+) {
+    androidx.compose.foundation.layout.Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.fillMaxSize().background(ComposeColor(0xCC000000))
+        )
+        
+        Card(
+            modifier = Modifier.padding(32.dp).width(320.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Filled.Error,
+                    contentDescription = "Error",
+                    tint = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(48.dp)
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
+                
+                Text(
+                    text = title,
+                    style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(12.dp))
+                
+                Text(
+                    text = message,
+                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(24.dp))
+                
+                Text(
+                    text = "Run './gradlew :sync:run' to generate game data from PokeAPI,\nor ensure assets are bundled in the APK.",
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    textAlign = TextAlign.Center
+                )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(24.dp))
+                
+                Button(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
+                    Text("Exit")
                 }
             }
         }

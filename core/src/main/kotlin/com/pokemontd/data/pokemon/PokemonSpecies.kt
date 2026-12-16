@@ -16,8 +16,10 @@ enum class EvolutionTrigger(val desc: String) {
     LEVEL_UP_ITEM("Level up with {item}"), LEVEL_UP_MOVE("Level up with {move}"),
     LEVEL_UP_LOCATION("Level up at {loc}"), LEVEL_UP_TIME_DAY("Level up day"),
     LEVEL_UP_TIME_NIGHT("Level up night"), BEAUTY("Beauty {v}+"),
-    AFFECTION("Affection {v}+"), OTHER("Special"), NONE("None");
-    companion object { fun parse(s: String) = when(s.lowercase()){"level up"->LEVEL_UP; "use item"->USE_ITEM; "trade"->TRADE; "friendship"->FRIENDSHIP; "friendship day"->FRIENDSHIP_DAY; "friendship night"->FRIENDSHIP_NIGHT; "level up item"->LEVEL_UP_ITEM; "level up move"->LEVEL_UP_MOVE; "level up location"->LEVEL_UP_LOCATION; "level up time day"->LEVEL_UP_TIME_DAY; "level up time night"->LEVEL_UP_TIME_NIGHT; "beauty"->BEAUTY; "affection"->AFFECTION; "other"->OTHER; "none"->NONE; else->OTHER} }
+    AFFECTION("Affection {v}+"), USE_MOVE("Use {move}"), STRONG_STYLE_MOVE("Strong style {move}"), AGILE_STYLE_MOVE("Agile style {move}"),
+    THREE_CRITICAL_HITS("Three critical hits"), SHED("Shed"),
+    OTHER("Special"), NONE("None");
+    companion object { fun parse(s: String) = when(s.lowercase().replace("-", " ")){"level up"->LEVEL_UP; "use item"->USE_ITEM; "trade"->TRADE; "friendship"->FRIENDSHIP; "friendship day"->FRIENDSHIP_DAY; "friendship night"->FRIENDSHIP_NIGHT; "level up item"->LEVEL_UP_ITEM; "level up move"->LEVEL_UP_MOVE; "level up location"->LEVEL_UP_LOCATION; "level up time day"->LEVEL_UP_TIME_DAY; "level up time night"->LEVEL_UP_TIME_NIGHT; "beauty"->BEAUTY; "affection"->AFFECTION; "use move"->USE_MOVE; "strong style move"->STRONG_STYLE_MOVE; "agile style move"->AGILE_STYLE_MOVE; "three critical hits"->THREE_CRITICAL_HITS; "shed"->SHED; "other"->OTHER; "none"->NONE; else->OTHER} }
 }
 
 @Serializable data class EvolutionLink(
@@ -69,7 +71,7 @@ enum class EggGroup(val n: String) {
     MONSTER("Monster"), WATER1("Water 1"), BUG("Bug"), FLYING("Flying"), FIELD("Field"),
     FAIRY("Fairy"), GRASS("Grass"), HUMAN("Human-Like"), WATER3("Water 3"),
     MINERAL("Mineral"), AMORPHOUS("Amorphous"), WATER2("Water 2"), DITTO("Ditto"),
-    DRAGON("Dragon"), NONE("No Eggs");
+    DRAGON("Dragon"), NO_EGGS("No Eggs"), NONE("No Eggs");
     companion object { fun parse(s: String) = values().find { it.n.lowercase() == s.lowercase() } ?: NONE }
 }
 

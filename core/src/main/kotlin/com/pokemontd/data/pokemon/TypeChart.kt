@@ -76,6 +76,9 @@ object TypeChart {
     fun getEffectiveness(attacker: PokemonType, defender: PokemonType): Double = CHART[attacker.id - 1][defender.id - 1]
     fun getEffectivenessEnum(attacker: PokemonType, defenderTypes: List<PokemonType>): Effectiveness = Effectiveness.fromMultiplier(getEffectiveness(attacker, defenderTypes))
     fun isSuperEffective(attacker: PokemonType, defenderTypes: List<PokemonType>): Boolean = getEffectiveness(attacker, defenderTypes) > 1.0
-    fun isNotVeryEffective(attacker: PokemonType, defenderTypes: List<PokemonType>): Boolean = getEffectiveness(attacker, defenderTypes) in 0.0..1.0
+    fun isNotVeryEffective(attacker: PokemonType, defenderTypes: List<PokemonType>): Boolean {
+        val e = getEffectiveness(attacker, defenderTypes)
+        return e > 0.0 && e < 1.0
+    }
     fun isImmune(attacker: PokemonType, defenderTypes: List<PokemonType>): Boolean = getEffectiveness(attacker, defenderTypes) == 0.0
 }

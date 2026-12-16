@@ -1,9 +1,55 @@
+import org.gradle.api.GradleException
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.dagger.hilt.android")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("kotlin-kapt")
+}
+
+// ========================================================================
+// checkAssets task - fails build if required asset files are missing
+// ========================================================================
+tasks.register("checkAssets") {
+    group = "Verification"
+    description = "Verifies all required JSON data files exist in assets before packaging"
+    doLast {
+        val dataDir = file("src/main/assets/data")
+        val requiredFiles = listOf(
+            "pokemon_species.json",
+            "moves.json",
+            "abilities.json",
+            "type_chart.json",
+            "evolution_chains.json",
+            "learnsets.json",
+            "campaign_levels.json"
+        )
+        
+        val missing = mutableListOf<String>()
+        for (filename in requiredFiles) {
+            val file = dataDir.resolve(filename)
+            if (!file.exists()) {
+                missing.add(filename)
+            } else if (file.length() == 0L) {
+                missing.add("$filename (empty)")
+            }
+        }
+        
+        if (missing.isNotEmpty()) {
+            val errorMsg = "Missing or empty required asset files in $dataDir: ${missing.joinToString(", ")}. " +
+                "Run ':sync:run' to generate them from PokeAPI."
+            println("❌ $errorMsg")
+            throw GradleException(errorMsg)
+        }
+        
+        println("✅ checkAssets: All ${requiredFiles.size} required JSON files present and non-empty")
+    }
+}
+
+// Make checkAssets run before packaging debug APK
+tasks.named("preBuild") {
+    dependsOn("checkAssets")
 }
 
 android {
@@ -59,7 +105,8 @@ android {
         jvmTarget = "17"
         freeCompilerArgs += listOf(
             "-Xopt-in=kotlin.RequiresOptIn",
-            "-Xopt-in=androidx.compose.foundation.ExperimentalFoundationApi"
+            "-Xopt-in=androidx.compose.foundation.ExperimentalFoundationApi",
+            "-Xopt-in=androidx.compose.material3.ExperimentalMaterial3Api"
         )
     }
 }

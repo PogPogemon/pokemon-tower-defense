@@ -1,6 +1,8 @@
 package com.pokemontd.domain.game
 
 import com.pokemontd.data.pokemon.*
+import com.pokemontd.domain.battle.EnemyInstance
+import com.pokemontd.domain.battle.StatCalculator
 import kotlinx.serialization.Serializable
 import kotlin.math.max
 
@@ -57,11 +59,22 @@ data class Enemy(
     val id: String, val spId: Int, val lvl: Int, var hp: Int, val maxHp: Int,
     var pos: FloatPos, val pi: Int, var pp: Float, val spd: Float,
     val eff: List<StatusEffInst> = emptyList(), val ss: Map<Stat, Int> = emptyMap(),
-    val boss: Boolean = false, val bp: Int = 0, val rm: Float = 1f
+    val boss: Boolean = false, val bp: Int = 0, val rm: Float = 1f,
+    val ivs: IVs = IVs.ZERO, val nat: Nature = Nature.HARDY,
+    val abil: Ability = Abilities.NO_ABILITY, val mvs: List<Move> = emptyList()
 ) {
     val hpPct: Float get() = if (maxHp > 0) hp.toFloat() / maxHp else 0f
     val dead: Boolean get() = hp <= 0
     val gp: GridPos get() = pos.toG()
+    
+    fun toEnemyInstance(spc: PokemonSpecies): EnemyInstance {
+        val st = StatCalculator.calc(spc.baseStats, ivs, EVs.ZERO, lvl, nat)
+        return EnemyInstance(
+            sp = spc, lvl = lvl, ivs = ivs, evs = EVs.ZERO, nat = nat,
+            abil = abil, ct = spc.types, hp = hp, maxHp = maxHp,
+            df = st.defense, sd = st.specialDefense
+        )
+    }
 }
 
 @Serializable

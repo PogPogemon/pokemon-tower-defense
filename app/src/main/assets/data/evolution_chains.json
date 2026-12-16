@@ -1,0 +1,2949 @@
+[
+    {
+        "base": 1,
+        "links": [
+            {
+                "from": 1,
+                "to": 2,
+                "trigger": "LEVEL_UP",
+                "v": "16"
+            },
+            {
+                "from": 2,
+                "to": 3,
+                "trigger": "LEVEL_UP",
+                "v": "32"
+            }
+        ]
+    },
+    {
+        "base": 4,
+        "links": [
+            {
+                "from": 4,
+                "to": 5,
+                "trigger": "LEVEL_UP",
+                "v": "16"
+            },
+            {
+                "from": 5,
+                "to": 6,
+                "trigger": "LEVEL_UP",
+                "v": "36"
+            }
+        ]
+    },
+    {
+        "base": 7,
+        "links": [
+            {
+                "from": 7,
+                "to": 8,
+                "trigger": "LEVEL_UP",
+                "v": "16"
+            },
+            {
+                "from": 8,
+                "to": 9,
+                "trigger": "LEVEL_UP",
+                "v": "36"
+            }
+        ]
+    },
+    {
+        "base": 10,
+        "links": [
+            {
+                "from": 10,
+                "to": 11,
+                "trigger": "LEVEL_UP",
+                "v": "7"
+            },
+            {
+                "from": 11,
+                "to": 12,
+                "trigger": "LEVEL_UP",
+                "v": "10"
+            }
+        ]
+    },
+    {
+        "base": 13,
+        "links": [
+            {
+                "from": 13,
+                "to": 14,
+                "trigger": "LEVEL_UP",
+                "v": "7"
+            },
+            {
+                "from": 14,
+                "to": 15,
+                "trigger": "LEVEL_UP",
+                "v": "10"
+            }
+        ]
+    },
+    {
+        "base": 16,
+        "links": [
+            {
+                "from": 16,
+                "to": 17,
+                "trigger": "LEVEL_UP",
+                "v": "18"
+            },
+            {
+                "from": 17,
+                "to": 18,
+                "trigger": "LEVEL_UP",
+                "v": "36"
+            }
+        ]
+    },
+    {
+        "base": 19,
+        "links": [
+            {
+                "from": 19,
+                "to": 20,
+                "trigger": "LEVEL_UP",
+                "v": "20"
+            },
+            {
+                "from": 19,
+                "to": 20,
+                "trigger": "LEVEL_UP",
+                "v": "20",
+                "time": "night"
+            }
+        ]
+    },
+    {
+        "base": 21,
+        "links": [
+            {
+                "from": 21,
+                "to": 22,
+                "trigger": "LEVEL_UP",
+                "v": "20"
+            }
+        ]
+    },
+    {
+        "base": 23,
+        "links": [
+            {
+                "from": 23,
+                "to": 24,
+                "trigger": "LEVEL_UP",
+                "v": "22"
+            }
+        ]
+    },
+    {
+        "base": 172,
+        "links": [
+            {
+                "from": 172,
+                "to": 25,
+                "trigger": "LEVEL_UP",
+                "minH": 220
+            },
+            {
+                "from": 25,
+                "to": 26,
+                "trigger": "USE_ITEM",
+                "v": "thunder_stone",
+                "reqItem": 83
+            },
+            {
+                "from": 25,
+                "to": 26,
+                "trigger": "USE_ITEM",
+                "v": "thunder_stone",
+                "reqItem": 83
+            }
+        ]
+    },
+    {
+        "base": 27,
+        "links": [
+            {
+                "from": 27,
+                "to": 28,
+                "trigger": "LEVEL_UP",
+                "v": "22"
+            },
+            {
+                "from": 27,
+                "to": 28,
+                "trigger": "USE_ITEM",
+                "v": "ice_stone",
+                "reqItem": 885
+            }
+        ]
+    },
+    {
+        "base": 29,
+        "links": [
+            {
+                "from": 29,
+                "to": 30,
+                "trigger": "LEVEL_UP",
+                "v": "16"
+            },
+            {
+                "from": 30,
+                "to": 31,
+                "trigger": "USE_ITEM",
+                "v": "moon_stone",
+                "reqItem": 81
+            }
+        ]
+    },
+    {
+        "base": 32,
+        "links": [
+            {
+                "from": 32,
+                "to": 33,
+                "trigger": "LEVEL_UP",
+                "v": "16"
+            },
+            {
+                "from": 33,
+                "to": 34,
+                "trigger": "USE_ITEM",
+                "v": "moon_stone",
+                "reqItem": 81
+            }
+        ]
+    },
+    {
+        "base": 173,
+        "links": [
+            {
+                "from": 173,
+                "to": 35,
+                "trigger": "LEVEL_UP",
+                "minH": 160
+            },
+            {
+                "from": 35,
+                "to": 36,
+                "trigger": "USE_ITEM",
+                "v": "moon_stone",
+                "reqItem": 81
+            }
+        ]
+    },
+    {
+        "base": 37,
+        "links": [
+            {
+                "from": 37,
+                "to": 38,
+                "trigger": "USE_ITEM",
+                "v": "fire_stone",
+                "reqItem": 82
+            },
+            {
+                "from": 37,
+                "to": 38,
+                "trigger": "USE_ITEM",
+                "v": "ice_stone",
+                "reqItem": 885
+            }
+        ]
+    },
+    {
+        "base": 174,
+        "links": [
+            {
+                "from": 174,
+                "to": 39,
+                "trigger": "LEVEL_UP",
+                "minH": 160
+            },
+            {
+                "from": 39,
+                "to": 40,
+                "trigger": "USE_ITEM",
+                "v": "moon_stone",
+                "reqItem": 81
+            }
+        ]
+    },
+    {
+        "base": 41,
+        "links": [
+            {
+                "from": 41,
+                "to": 42,
+                "trigger": "LEVEL_UP",
+                "v": "22"
+            },
+            {
+                "from": 42,
+                "to": 169,
+                "trigger": "LEVEL_UP",
+                "minH": 160
+            }
+        ]
+    },
+    {
+        "base": 43,
+        "links": [
+            {
+                "from": 43,
+                "to": 44,
+                "trigger": "LEVEL_UP",
+                "v": "21"
+            },
+            {
+                "from": 44,
+                "to": 45,
+                "trigger": "USE_ITEM",
+                "v": "leaf_stone",
+                "reqItem": 85
+            },
+            {
+                "from": 44,
+                "to": 182,
+                "trigger": "USE_ITEM",
+                "v": "sun_stone",
+                "reqItem": 80
+            }
+        ]
+    },
+    {
+        "base": 46,
+        "links": [
+            {
+                "from": 46,
+                "to": 47,
+                "trigger": "LEVEL_UP",
+                "v": "24"
+            }
+        ]
+    },
+    {
+        "base": 48,
+        "links": [
+            {
+                "from": 48,
+                "to": 49,
+                "trigger": "LEVEL_UP",
+                "v": "31"
+            }
+        ]
+    },
+    {
+        "base": 50,
+        "links": [
+            {
+                "from": 50,
+                "to": 51,
+                "trigger": "LEVEL_UP",
+                "v": "26"
+            },
+            {
+                "from": 50,
+                "to": 51,
+                "trigger": "LEVEL_UP",
+                "v": "26"
+            }
+        ]
+    },
+    {
+        "base": 52,
+        "links": [
+            {
+                "from": 52,
+                "to": 53,
+                "trigger": "LEVEL_UP",
+                "v": "28"
+            },
+            {
+                "from": 52,
+                "to": 53,
+                "trigger": "LEVEL_UP",
+                "minH": 160
+            },
+            {
+                "from": 52,
+                "to": 863,
+                "trigger": "LEVEL_UP",
+                "v": "28"
+            }
+        ]
+    },
+    {
+        "base": 54,
+        "links": [
+            {
+                "from": 54,
+                "to": 55,
+                "trigger": "LEVEL_UP",
+                "v": "33"
+            }
+        ]
+    },
+    {
+        "base": 56,
+        "links": [
+            {
+                "from": 56,
+                "to": 57,
+                "trigger": "LEVEL_UP",
+                "v": "28"
+            },
+            {
+                "from": 57,
+                "to": 979,
+                "trigger": "USE_MOVE"
+            }
+        ]
+    },
+    {
+        "base": 58,
+        "links": [
+            {
+                "from": 58,
+                "to": 59,
+                "trigger": "USE_ITEM",
+                "v": "fire_stone",
+                "reqItem": 82
+            },
+            {
+                "from": 58,
+                "to": 59,
+                "trigger": "USE_ITEM",
+                "v": "fire_stone",
+                "reqItem": 82
+            }
+        ]
+    },
+    {
+        "base": 60,
+        "links": [
+            {
+                "from": 60,
+                "to": 61,
+                "trigger": "LEVEL_UP",
+                "v": "25"
+            },
+            {
+                "from": 61,
+                "to": 62,
+                "trigger": "USE_ITEM",
+                "v": "water_stone",
+                "reqItem": 84
+            },
+            {
+                "from": 61,
+                "to": 186,
+                "trigger": "TRADE",
+                "v": "kings_rock",
+                "reqItem": 198,
+                "held": 198
+            }
+        ]
+    },
+    {
+        "base": 63,
+        "links": [
+            {
+                "from": 63,
+                "to": 64,
+                "trigger": "LEVEL_UP",
+                "v": "16"
+            },
+            {
+                "from": 64,
+                "to": 65,
+                "trigger": "TRADE"
+            },
+            {
+                "from": 64,
+                "to": 65,
+                "trigger": "USE_ITEM",
+                "v": "linking_cord",
+                "reqItem": 2160
+            }
+        ]
+    },
+    {
+        "base": 66,
+        "links": [
+            {
+                "from": 66,
+                "to": 67,
+                "trigger": "LEVEL_UP",
+                "v": "28"
+            },
+            {
+                "from": 67,
+                "to": 68,
+                "trigger": "TRADE"
+            },
+            {
+                "from": 67,
+                "to": 68,
+                "trigger": "USE_ITEM",
+                "v": "linking_cord",
+                "reqItem": 2160
+            }
+        ]
+    },
+    {
+        "base": 69,
+        "links": [
+            {
+                "from": 69,
+                "to": 70,
+                "trigger": "LEVEL_UP",
+                "v": "21"
+            },
+            {
+                "from": 70,
+                "to": 71,
+                "trigger": "USE_ITEM",
+                "v": "leaf_stone",
+                "reqItem": 85
+            }
+        ]
+    },
+    {
+        "base": 72,
+        "links": [
+            {
+                "from": 72,
+                "to": 73,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            }
+        ]
+    },
+    {
+        "base": 74,
+        "links": [
+            {
+                "from": 74,
+                "to": 75,
+                "trigger": "LEVEL_UP",
+                "v": "25"
+            },
+            {
+                "from": 74,
+                "to": 75,
+                "trigger": "LEVEL_UP",
+                "v": "25"
+            },
+            {
+                "from": 75,
+                "to": 76,
+                "trigger": "TRADE"
+            },
+            {
+                "from": 75,
+                "to": 76,
+                "trigger": "TRADE"
+            },
+            {
+                "from": 75,
+                "to": 76,
+                "trigger": "USE_ITEM",
+                "v": "linking_cord",
+                "reqItem": 2160
+            }
+        ]
+    },
+    {
+        "base": 77,
+        "links": [
+            {
+                "from": 77,
+                "to": 78,
+                "trigger": "LEVEL_UP",
+                "v": "40"
+            },
+            {
+                "from": 77,
+                "to": 78,
+                "trigger": "LEVEL_UP",
+                "v": "40"
+            }
+        ]
+    },
+    {
+        "base": 79,
+        "links": [
+            {
+                "from": 79,
+                "to": 80,
+                "trigger": "LEVEL_UP",
+                "v": "37"
+            },
+            {
+                "from": 79,
+                "to": 80,
+                "trigger": "USE_ITEM",
+                "v": "galarica_cuff",
+                "reqItem": 1633
+            },
+            {
+                "from": 79,
+                "to": 199,
+                "trigger": "TRADE",
+                "v": "kings_rock",
+                "reqItem": 198,
+                "held": 198
+            },
+            {
+                "from": 79,
+                "to": 199,
+                "trigger": "USE_ITEM",
+                "v": "galarica_wreath",
+                "reqItem": 1643
+            }
+        ]
+    },
+    {
+        "base": 81,
+        "links": [
+            {
+                "from": 81,
+                "to": 82,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            },
+            {
+                "from": 82,
+                "to": 462,
+                "trigger": "LEVEL_UP",
+                "v": "mt-coronet",
+                "loc": "mt-coronet"
+            },
+            {
+                "from": 82,
+                "to": 462,
+                "trigger": "LEVEL_UP",
+                "v": "chargestone-cave",
+                "loc": "chargestone-cave"
+            },
+            {
+                "from": 82,
+                "to": 462,
+                "trigger": "LEVEL_UP",
+                "v": "kalos-route-13",
+                "loc": "kalos-route-13"
+            },
+            {
+                "from": 82,
+                "to": 462,
+                "trigger": "LEVEL_UP",
+                "v": "blush-mountain",
+                "loc": "blush-mountain"
+            },
+            {
+                "from": 82,
+                "to": 462,
+                "trigger": "LEVEL_UP",
+                "v": "vast-poni-canyon",
+                "loc": "vast-poni-canyon"
+            },
+            {
+                "from": 82,
+                "to": 462,
+                "trigger": "USE_ITEM",
+                "v": "thunder_stone",
+                "reqItem": 83
+            },
+            {
+                "from": 82,
+                "to": 462,
+                "trigger": "LEVEL_UP",
+                "v": "new-mauville",
+                "loc": "new-mauville"
+            },
+            {
+                "from": 82,
+                "to": 462,
+                "trigger": "USE_ITEM",
+                "v": "thunder_stone",
+                "reqItem": 83
+            },
+            {
+                "from": 82,
+                "to": 462,
+                "trigger": "LEVEL_UP",
+                "v": "mt-coronet",
+                "loc": "mt-coronet"
+            }
+        ]
+    },
+    {
+        "base": 83,
+        "links": [
+            {
+                "from": 83,
+                "to": 865,
+                "trigger": "THREE_CRITICAL_HITS"
+            }
+        ]
+    },
+    {
+        "base": 84,
+        "links": [
+            {
+                "from": 84,
+                "to": 85,
+                "trigger": "LEVEL_UP",
+                "v": "31"
+            }
+        ]
+    },
+    {
+        "base": 86,
+        "links": [
+            {
+                "from": 86,
+                "to": 87,
+                "trigger": "LEVEL_UP",
+                "v": "34"
+            }
+        ]
+    },
+    {
+        "base": 88,
+        "links": [
+            {
+                "from": 88,
+                "to": 89,
+                "trigger": "LEVEL_UP",
+                "v": "38"
+            },
+            {
+                "from": 88,
+                "to": 89,
+                "trigger": "LEVEL_UP",
+                "v": "38"
+            }
+        ]
+    },
+    {
+        "base": 90,
+        "links": [
+            {
+                "from": 90,
+                "to": 91,
+                "trigger": "USE_ITEM",
+                "v": "water_stone",
+                "reqItem": 84
+            }
+        ]
+    },
+    {
+        "base": 92,
+        "links": [
+            {
+                "from": 92,
+                "to": 93,
+                "trigger": "LEVEL_UP",
+                "v": "25"
+            },
+            {
+                "from": 93,
+                "to": 94,
+                "trigger": "TRADE"
+            },
+            {
+                "from": 93,
+                "to": 94,
+                "trigger": "USE_ITEM",
+                "v": "linking_cord",
+                "reqItem": 2160
+            }
+        ]
+    },
+    {
+        "base": 95,
+        "links": [
+            {
+                "from": 95,
+                "to": 208,
+                "trigger": "TRADE",
+                "v": "metal_coat",
+                "reqItem": 210,
+                "held": 210
+            },
+            {
+                "from": 95,
+                "to": 208,
+                "trigger": "USE_ITEM",
+                "v": "metal_coat",
+                "reqItem": 210
+            }
+        ]
+    },
+    {
+        "base": 96,
+        "links": [
+            {
+                "from": 96,
+                "to": 97,
+                "trigger": "LEVEL_UP",
+                "v": "26"
+            }
+        ]
+    },
+    {
+        "base": 98,
+        "links": [
+            {
+                "from": 98,
+                "to": 99,
+                "trigger": "LEVEL_UP",
+                "v": "28"
+            }
+        ]
+    },
+    {
+        "base": 100,
+        "links": [
+            {
+                "from": 100,
+                "to": 101,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            },
+            {
+                "from": 100,
+                "to": 101,
+                "trigger": "USE_ITEM",
+                "v": "leaf_stone",
+                "reqItem": 85
+            }
+        ]
+    },
+    {
+        "base": 102,
+        "links": [
+            {
+                "from": 102,
+                "to": 103,
+                "trigger": "USE_ITEM",
+                "v": "leaf_stone",
+                "reqItem": 85
+            },
+            {
+                "from": 102,
+                "to": 103,
+                "trigger": "USE_ITEM",
+                "v": "leaf_stone",
+                "reqItem": 85
+            }
+        ]
+    },
+    {
+        "base": 104,
+        "links": [
+            {
+                "from": 104,
+                "to": 105,
+                "trigger": "LEVEL_UP",
+                "v": "28"
+            },
+            {
+                "from": 104,
+                "to": 105,
+                "trigger": "LEVEL_UP",
+                "v": "28",
+                "time": "night"
+            }
+        ]
+    },
+    {
+        "base": 236,
+        "links": [
+            {
+                "from": 236,
+                "to": 106,
+                "trigger": "LEVEL_UP",
+                "v": "20",
+                "relPhys": 1
+            },
+            {
+                "from": 236,
+                "to": 107,
+                "trigger": "LEVEL_UP",
+                "v": "20",
+                "relPhys": -1
+            },
+            {
+                "from": 236,
+                "to": 237,
+                "trigger": "LEVEL_UP",
+                "v": "20",
+                "relPhys": 0
+            }
+        ]
+    },
+    {
+        "base": 108,
+        "links": [
+            {
+                "from": 108,
+                "to": 463,
+                "trigger": "LEVEL_UP",
+                "v": "rollout",
+                "reqMove": 205,
+                "knownMove": 205
+            }
+        ]
+    },
+    {
+        "base": 109,
+        "links": [
+            {
+                "from": 109,
+                "to": 110,
+                "trigger": "LEVEL_UP",
+                "v": "35"
+            },
+            {
+                "from": 109,
+                "to": 110,
+                "trigger": "LEVEL_UP",
+                "v": "35"
+            }
+        ]
+    },
+    {
+        "base": 111,
+        "links": [
+            {
+                "from": 111,
+                "to": 112,
+                "trigger": "LEVEL_UP",
+                "v": "42"
+            },
+            {
+                "from": 112,
+                "to": 464,
+                "trigger": "TRADE",
+                "v": "protector",
+                "reqItem": 298,
+                "held": 298
+            },
+            {
+                "from": 112,
+                "to": 464,
+                "trigger": "USE_ITEM",
+                "v": "protector",
+                "reqItem": 298
+            }
+        ]
+    },
+    {
+        "base": 440,
+        "links": [
+            {
+                "from": 440,
+                "to": 113,
+                "trigger": "LEVEL_UP",
+                "v": "oval_stone",
+                "reqItem": 110,
+                "time": "day",
+                "held": 110
+            },
+            {
+                "from": 440,
+                "to": 113,
+                "trigger": "USE_ITEM",
+                "v": "oval_stone",
+                "reqItem": 110,
+                "time": "day"
+            },
+            {
+                "from": 113,
+                "to": 242,
+                "trigger": "LEVEL_UP",
+                "minH": 160
+            }
+        ]
+    },
+    {
+        "base": 114,
+        "links": [
+            {
+                "from": 114,
+                "to": 465,
+                "trigger": "LEVEL_UP",
+                "v": "ancient_power",
+                "reqMove": 246,
+                "knownMove": 246
+            }
+        ]
+    },
+    {
+        "base": 115,
+        "links": []
+    },
+    {
+        "base": 116,
+        "links": [
+            {
+                "from": 116,
+                "to": 117,
+                "trigger": "LEVEL_UP",
+                "v": "32"
+            },
+            {
+                "from": 117,
+                "to": 230,
+                "trigger": "TRADE",
+                "v": "dragon_scale",
+                "reqItem": 212,
+                "held": 212
+            }
+        ]
+    },
+    {
+        "base": 118,
+        "links": [
+            {
+                "from": 118,
+                "to": 119,
+                "trigger": "LEVEL_UP",
+                "v": "33"
+            }
+        ]
+    },
+    {
+        "base": 120,
+        "links": [
+            {
+                "from": 120,
+                "to": 121,
+                "trigger": "USE_ITEM",
+                "v": "water_stone",
+                "reqItem": 84
+            }
+        ]
+    },
+    {
+        "base": 439,
+        "links": [
+            {
+                "from": 439,
+                "to": 122,
+                "trigger": "LEVEL_UP",
+                "v": "mimic",
+                "reqMove": 102,
+                "knownMove": 102
+            },
+            {
+                "from": 439,
+                "to": 122,
+                "trigger": "LEVEL_UP",
+                "v": "mimic",
+                "reqMove": 102,
+                "knownMove": 102
+            },
+            {
+                "from": 122,
+                "to": 866,
+                "trigger": "LEVEL_UP",
+                "v": "42"
+            }
+        ]
+    },
+    {
+        "base": 123,
+        "links": [
+            {
+                "from": 123,
+                "to": 212,
+                "trigger": "TRADE",
+                "v": "metal_coat",
+                "reqItem": 210,
+                "held": 210
+            },
+            {
+                "from": 123,
+                "to": 212,
+                "trigger": "USE_ITEM",
+                "v": "metal_coat",
+                "reqItem": 210
+            },
+            {
+                "from": 123,
+                "to": 900,
+                "trigger": "USE_ITEM",
+                "v": "black_augurite",
+                "reqItem": 2230
+            }
+        ]
+    },
+    {
+        "base": 238,
+        "links": [
+            {
+                "from": 238,
+                "to": 124,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            }
+        ]
+    },
+    {
+        "base": 239,
+        "links": [
+            {
+                "from": 239,
+                "to": 125,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            },
+            {
+                "from": 125,
+                "to": 466,
+                "trigger": "TRADE",
+                "v": "electirizer",
+                "reqItem": 299,
+                "held": 299
+            },
+            {
+                "from": 125,
+                "to": 466,
+                "trigger": "USE_ITEM",
+                "v": "electirizer",
+                "reqItem": 299
+            }
+        ]
+    },
+    {
+        "base": 240,
+        "links": [
+            {
+                "from": 240,
+                "to": 126,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            },
+            {
+                "from": 126,
+                "to": 467,
+                "trigger": "TRADE",
+                "v": "magmarizer",
+                "reqItem": 300,
+                "held": 300
+            },
+            {
+                "from": 126,
+                "to": 467,
+                "trigger": "USE_ITEM",
+                "v": "magmarizer",
+                "reqItem": 300
+            }
+        ]
+    },
+    {
+        "base": 127,
+        "links": []
+    },
+    {
+        "base": 128,
+        "links": []
+    },
+    {
+        "base": 129,
+        "links": [
+            {
+                "from": 129,
+                "to": 130,
+                "trigger": "LEVEL_UP",
+                "v": "20"
+            }
+        ]
+    },
+    {
+        "base": 131,
+        "links": []
+    },
+    {
+        "base": 132,
+        "links": []
+    },
+    {
+        "base": 133,
+        "links": [
+            {
+                "from": 133,
+                "to": 134,
+                "trigger": "USE_ITEM",
+                "v": "water_stone",
+                "reqItem": 84
+            },
+            {
+                "from": 133,
+                "to": 135,
+                "trigger": "USE_ITEM",
+                "v": "thunder_stone",
+                "reqItem": 83
+            },
+            {
+                "from": 133,
+                "to": 136,
+                "trigger": "USE_ITEM",
+                "v": "fire_stone",
+                "reqItem": 82
+            },
+            {
+                "from": 133,
+                "to": 196,
+                "trigger": "LEVEL_UP",
+                "v": "day",
+                "minH": 160,
+                "time": "day"
+            },
+            {
+                "from": 133,
+                "to": 197,
+                "trigger": "LEVEL_UP",
+                "v": "night",
+                "minH": 160,
+                "time": "night"
+            },
+            {
+                "from": 133,
+                "to": 470,
+                "trigger": "LEVEL_UP",
+                "v": "eterna-forest",
+                "loc": "eterna-forest"
+            },
+            {
+                "from": 133,
+                "to": 470,
+                "trigger": "LEVEL_UP",
+                "v": "pinwheel-forest",
+                "loc": "pinwheel-forest"
+            },
+            {
+                "from": 133,
+                "to": 470,
+                "trigger": "LEVEL_UP",
+                "v": "kalos-route-20",
+                "loc": "kalos-route-20"
+            },
+            {
+                "from": 133,
+                "to": 470,
+                "trigger": "USE_ITEM",
+                "v": "leaf_stone",
+                "reqItem": 85
+            },
+            {
+                "from": 133,
+                "to": 470,
+                "trigger": "LEVEL_UP",
+                "v": "petalburg-woods",
+                "loc": "petalburg-woods"
+            },
+            {
+                "from": 133,
+                "to": 470,
+                "trigger": "LEVEL_UP",
+                "v": "lush-jungle",
+                "loc": "lush-jungle"
+            },
+            {
+                "from": 133,
+                "to": 470,
+                "trigger": "USE_ITEM",
+                "v": "leaf_stone",
+                "reqItem": 85
+            },
+            {
+                "from": 133,
+                "to": 470,
+                "trigger": "LEVEL_UP",
+                "v": "eterna-forest",
+                "loc": "eterna-forest"
+            },
+            {
+                "from": 133,
+                "to": 471,
+                "trigger": "LEVEL_UP",
+                "v": "sinnoh-route-217",
+                "loc": "sinnoh-route-217"
+            },
+            {
+                "from": 133,
+                "to": 471,
+                "trigger": "LEVEL_UP",
+                "v": "twist-mountain",
+                "loc": "twist-mountain"
+            },
+            {
+                "from": 133,
+                "to": 471,
+                "trigger": "LEVEL_UP",
+                "v": "frost-cavern",
+                "loc": "frost-cavern"
+            },
+            {
+                "from": 133,
+                "to": 471,
+                "trigger": "USE_ITEM",
+                "v": "ice_stone",
+                "reqItem": 885
+            },
+            {
+                "from": 133,
+                "to": 471,
+                "trigger": "LEVEL_UP",
+                "v": "shoal-cave",
+                "loc": "shoal-cave"
+            },
+            {
+                "from": 133,
+                "to": 471,
+                "trigger": "LEVEL_UP",
+                "v": "mount-lanakila",
+                "loc": "mount-lanakila"
+            },
+            {
+                "from": 133,
+                "to": 471,
+                "trigger": "USE_ITEM",
+                "v": "ice_stone",
+                "reqItem": 885
+            },
+            {
+                "from": 133,
+                "to": 471,
+                "trigger": "LEVEL_UP",
+                "v": "sinnoh-route-217",
+                "loc": "sinnoh-route-217"
+            },
+            {
+                "from": 133,
+                "to": 700,
+                "trigger": "LEVEL_UP",
+                "v": "fairy",
+                "minA": 2
+            },
+            {
+                "from": 133,
+                "to": 700,
+                "trigger": "LEVEL_UP",
+                "v": "fairy",
+                "minH": 160
+            }
+        ]
+    },
+    {
+        "base": 137,
+        "links": [
+            {
+                "from": 137,
+                "to": 233,
+                "trigger": "TRADE",
+                "v": "up_grade",
+                "reqItem": 229,
+                "held": 229
+            },
+            {
+                "from": 137,
+                "to": 233,
+                "trigger": "USE_ITEM",
+                "v": "up_grade",
+                "reqItem": 229
+            },
+            {
+                "from": 233,
+                "to": 474,
+                "trigger": "TRADE",
+                "v": "dubious_disc",
+                "reqItem": 301,
+                "held": 301
+            },
+            {
+                "from": 233,
+                "to": 474,
+                "trigger": "USE_ITEM",
+                "v": "dubious_disc",
+                "reqItem": 301
+            }
+        ]
+    },
+    {
+        "base": 138,
+        "links": [
+            {
+                "from": 138,
+                "to": 139,
+                "trigger": "LEVEL_UP",
+                "v": "40"
+            }
+        ]
+    },
+    {
+        "base": 140,
+        "links": [
+            {
+                "from": 140,
+                "to": 141,
+                "trigger": "LEVEL_UP",
+                "v": "40"
+            }
+        ]
+    },
+    {
+        "base": 142,
+        "links": []
+    },
+    {
+        "base": 446,
+        "links": [
+            {
+                "from": 446,
+                "to": 143,
+                "trigger": "LEVEL_UP",
+                "minH": 160
+            }
+        ]
+    },
+    {
+        "base": 144,
+        "links": []
+    },
+    {
+        "base": 145,
+        "links": []
+    },
+    {
+        "base": 146,
+        "links": []
+    },
+    {
+        "base": 147,
+        "links": [
+            {
+                "from": 147,
+                "to": 148,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            },
+            {
+                "from": 148,
+                "to": 149,
+                "trigger": "LEVEL_UP",
+                "v": "55"
+            }
+        ]
+    },
+    {
+        "base": 150,
+        "links": []
+    },
+    {
+        "base": 151,
+        "links": []
+    },
+    {
+        "base": 152,
+        "links": [
+            {
+                "from": 152,
+                "to": 153,
+                "trigger": "LEVEL_UP",
+                "v": "16"
+            },
+            {
+                "from": 153,
+                "to": 154,
+                "trigger": "LEVEL_UP",
+                "v": "32"
+            }
+        ]
+    },
+    {
+        "base": 155,
+        "links": [
+            {
+                "from": 155,
+                "to": 156,
+                "trigger": "LEVEL_UP",
+                "v": "14"
+            },
+            {
+                "from": 155,
+                "to": 156,
+                "trigger": "LEVEL_UP",
+                "v": "17"
+            },
+            {
+                "from": 156,
+                "to": 157,
+                "trigger": "LEVEL_UP",
+                "v": "36"
+            },
+            {
+                "from": 156,
+                "to": 157,
+                "trigger": "LEVEL_UP",
+                "v": "36"
+            }
+        ]
+    },
+    {
+        "base": 158,
+        "links": [
+            {
+                "from": 158,
+                "to": 159,
+                "trigger": "LEVEL_UP",
+                "v": "18"
+            },
+            {
+                "from": 159,
+                "to": 160,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            }
+        ]
+    },
+    {
+        "base": 161,
+        "links": [
+            {
+                "from": 161,
+                "to": 162,
+                "trigger": "LEVEL_UP",
+                "v": "15"
+            }
+        ]
+    },
+    {
+        "base": 163,
+        "links": [
+            {
+                "from": 163,
+                "to": 164,
+                "trigger": "LEVEL_UP",
+                "v": "20"
+            }
+        ]
+    },
+    {
+        "base": 165,
+        "links": [
+            {
+                "from": 165,
+                "to": 166,
+                "trigger": "LEVEL_UP",
+                "v": "18"
+            }
+        ]
+    },
+    {
+        "base": 167,
+        "links": [
+            {
+                "from": 167,
+                "to": 168,
+                "trigger": "LEVEL_UP",
+                "v": "22"
+            }
+        ]
+    },
+    {
+        "base": 170,
+        "links": [
+            {
+                "from": 170,
+                "to": 171,
+                "trigger": "LEVEL_UP",
+                "v": "27"
+            }
+        ]
+    },
+    {
+        "base": 175,
+        "links": [
+            {
+                "from": 175,
+                "to": 176,
+                "trigger": "LEVEL_UP",
+                "minH": 160
+            },
+            {
+                "from": 176,
+                "to": 468,
+                "trigger": "USE_ITEM",
+                "v": "shiny_stone",
+                "reqItem": 107
+            }
+        ]
+    },
+    {
+        "base": 177,
+        "links": [
+            {
+                "from": 177,
+                "to": 178,
+                "trigger": "LEVEL_UP",
+                "v": "25"
+            }
+        ]
+    },
+    {
+        "base": 179,
+        "links": [
+            {
+                "from": 179,
+                "to": 180,
+                "trigger": "LEVEL_UP",
+                "v": "15"
+            },
+            {
+                "from": 180,
+                "to": 181,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            }
+        ]
+    },
+    {
+        "base": 298,
+        "links": [
+            {
+                "from": 298,
+                "to": 183,
+                "trigger": "LEVEL_UP",
+                "minH": 160
+            },
+            {
+                "from": 183,
+                "to": 184,
+                "trigger": "LEVEL_UP",
+                "v": "18"
+            }
+        ]
+    },
+    {
+        "base": 438,
+        "links": [
+            {
+                "from": 438,
+                "to": 185,
+                "trigger": "LEVEL_UP",
+                "v": "mimic",
+                "reqMove": 102,
+                "knownMove": 102
+            }
+        ]
+    },
+    {
+        "base": 187,
+        "links": [
+            {
+                "from": 187,
+                "to": 188,
+                "trigger": "LEVEL_UP",
+                "v": "18"
+            },
+            {
+                "from": 188,
+                "to": 189,
+                "trigger": "LEVEL_UP",
+                "v": "27"
+            }
+        ]
+    },
+    {
+        "base": 190,
+        "links": [
+            {
+                "from": 190,
+                "to": 424,
+                "trigger": "LEVEL_UP",
+                "v": "double_hit",
+                "reqMove": 458,
+                "knownMove": 458
+            }
+        ]
+    },
+    {
+        "base": 191,
+        "links": [
+            {
+                "from": 191,
+                "to": 192,
+                "trigger": "USE_ITEM",
+                "v": "sun_stone",
+                "reqItem": 80
+            }
+        ]
+    },
+    {
+        "base": 193,
+        "links": [
+            {
+                "from": 193,
+                "to": 469,
+                "trigger": "LEVEL_UP",
+                "v": "ancient_power",
+                "reqMove": 246,
+                "knownMove": 246
+            }
+        ]
+    },
+    {
+        "base": 194,
+        "links": [
+            {
+                "from": 194,
+                "to": 195,
+                "trigger": "LEVEL_UP",
+                "v": "20"
+            },
+            {
+                "from": 194,
+                "to": 980,
+                "trigger": "LEVEL_UP",
+                "v": "20"
+            }
+        ]
+    },
+    {
+        "base": 198,
+        "links": [
+            {
+                "from": 198,
+                "to": 430,
+                "trigger": "USE_ITEM",
+                "v": "dusk_stone",
+                "reqItem": 108
+            }
+        ]
+    },
+    {
+        "base": 200,
+        "links": [
+            {
+                "from": 200,
+                "to": 429,
+                "trigger": "USE_ITEM",
+                "v": "dusk_stone",
+                "reqItem": 108
+            }
+        ]
+    },
+    {
+        "base": 201,
+        "links": []
+    },
+    {
+        "base": 360,
+        "links": [
+            {
+                "from": 360,
+                "to": 202,
+                "trigger": "LEVEL_UP",
+                "v": "15"
+            }
+        ]
+    },
+    {
+        "base": 203,
+        "links": [
+            {
+                "from": 203,
+                "to": 981,
+                "trigger": "LEVEL_UP",
+                "v": "twin_beam",
+                "reqMove": 888,
+                "knownMove": 888
+            }
+        ]
+    },
+    {
+        "base": 204,
+        "links": [
+            {
+                "from": 204,
+                "to": 205,
+                "trigger": "LEVEL_UP",
+                "v": "31"
+            }
+        ]
+    },
+    {
+        "base": 206,
+        "links": [
+            {
+                "from": 206,
+                "to": 982,
+                "trigger": "LEVEL_UP",
+                "v": "hyper_drill",
+                "reqMove": 887,
+                "knownMove": 887
+            },
+            {
+                "from": 206,
+                "to": 982,
+                "trigger": "LEVEL_UP",
+                "v": "hyper_drill",
+                "reqMove": 887,
+                "knownMove": 887
+            }
+        ]
+    },
+    {
+        "base": 207,
+        "links": [
+            {
+                "from": 207,
+                "to": 472,
+                "trigger": "LEVEL_UP",
+                "v": "razor_fang",
+                "reqItem": 304,
+                "time": "night",
+                "held": 304
+            },
+            {
+                "from": 207,
+                "to": 472,
+                "trigger": "USE_ITEM",
+                "v": "razor_fang",
+                "reqItem": 304,
+                "time": "night"
+            }
+        ]
+    },
+    {
+        "base": 209,
+        "links": [
+            {
+                "from": 209,
+                "to": 210,
+                "trigger": "LEVEL_UP",
+                "v": "23"
+            }
+        ]
+    },
+    {
+        "base": 211,
+        "links": [
+            {
+                "from": 211,
+                "to": 904,
+                "trigger": "STRONG_STYLE_MOVE"
+            },
+            {
+                "from": 211,
+                "to": 904,
+                "trigger": "LEVEL_UP",
+                "v": "barb_barrage",
+                "reqMove": 839,
+                "knownMove": 839
+            },
+            {
+                "from": 211,
+                "to": 904,
+                "trigger": "USE_MOVE"
+            }
+        ]
+    },
+    {
+        "base": 213,
+        "links": []
+    },
+    {
+        "base": 214,
+        "links": []
+    },
+    {
+        "base": 215,
+        "links": [
+            {
+                "from": 215,
+                "to": 461,
+                "trigger": "LEVEL_UP",
+                "v": "razor_claw",
+                "reqItem": 303,
+                "time": "night",
+                "held": 303
+            },
+            {
+                "from": 215,
+                "to": 461,
+                "trigger": "USE_ITEM",
+                "v": "razor_claw",
+                "reqItem": 303,
+                "time": "night"
+            },
+            {
+                "from": 215,
+                "to": 903,
+                "trigger": "USE_ITEM",
+                "v": "razor_claw",
+                "reqItem": 303,
+                "time": "day"
+            },
+            {
+                "from": 215,
+                "to": 903,
+                "trigger": "LEVEL_UP",
+                "v": "razor_claw",
+                "reqItem": 303,
+                "time": "day",
+                "held": 303
+            }
+        ]
+    },
+    {
+        "base": 216,
+        "links": [
+            {
+                "from": 216,
+                "to": 217,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            },
+            {
+                "from": 217,
+                "to": 901,
+                "trigger": "USE_ITEM",
+                "v": "peat_block",
+                "reqItem": 2231,
+                "time": "full-moon"
+            }
+        ]
+    },
+    {
+        "base": 218,
+        "links": [
+            {
+                "from": 218,
+                "to": 219,
+                "trigger": "LEVEL_UP",
+                "v": "38"
+            }
+        ]
+    },
+    {
+        "base": 220,
+        "links": [
+            {
+                "from": 220,
+                "to": 221,
+                "trigger": "LEVEL_UP",
+                "v": "33"
+            },
+            {
+                "from": 221,
+                "to": 473,
+                "trigger": "LEVEL_UP",
+                "v": "ancient_power",
+                "reqMove": 246,
+                "knownMove": 246
+            }
+        ]
+    },
+    {
+        "base": 222,
+        "links": [
+            {
+                "from": 222,
+                "to": 864,
+                "trigger": "LEVEL_UP",
+                "v": "38"
+            }
+        ]
+    },
+    {
+        "base": 223,
+        "links": [
+            {
+                "from": 223,
+                "to": 224,
+                "trigger": "LEVEL_UP",
+                "v": "25"
+            }
+        ]
+    },
+    {
+        "base": 225,
+        "links": []
+    },
+    {
+        "base": 458,
+        "links": [
+            {
+                "from": 458,
+                "to": 226,
+                "trigger": "LEVEL_UP",
+                "v": "remoraid",
+                "partySp": 223
+            }
+        ]
+    },
+    {
+        "base": 227,
+        "links": []
+    },
+    {
+        "base": 228,
+        "links": [
+            {
+                "from": 228,
+                "to": 229,
+                "trigger": "LEVEL_UP",
+                "v": "24"
+            }
+        ]
+    },
+    {
+        "base": 231,
+        "links": [
+            {
+                "from": 231,
+                "to": 232,
+                "trigger": "LEVEL_UP",
+                "v": "25"
+            }
+        ]
+    },
+    {
+        "base": 234,
+        "links": [
+            {
+                "from": 234,
+                "to": 899,
+                "trigger": "AGILE_STYLE_MOVE"
+            }
+        ]
+    },
+    {
+        "base": 235,
+        "links": []
+    },
+    {
+        "base": 241,
+        "links": []
+    },
+    {
+        "base": 243,
+        "links": []
+    },
+    {
+        "base": 244,
+        "links": []
+    },
+    {
+        "base": 245,
+        "links": []
+    },
+    {
+        "base": 246,
+        "links": [
+            {
+                "from": 246,
+                "to": 247,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            },
+            {
+                "from": 247,
+                "to": 248,
+                "trigger": "LEVEL_UP",
+                "v": "55"
+            }
+        ]
+    },
+    {
+        "base": 249,
+        "links": []
+    },
+    {
+        "base": 250,
+        "links": []
+    },
+    {
+        "base": 251,
+        "links": []
+    },
+    {
+        "base": 252,
+        "links": [
+            {
+                "from": 252,
+                "to": 253,
+                "trigger": "LEVEL_UP",
+                "v": "16"
+            },
+            {
+                "from": 253,
+                "to": 254,
+                "trigger": "LEVEL_UP",
+                "v": "36"
+            }
+        ]
+    },
+    {
+        "base": 255,
+        "links": [
+            {
+                "from": 255,
+                "to": 256,
+                "trigger": "LEVEL_UP",
+                "v": "16"
+            },
+            {
+                "from": 256,
+                "to": 257,
+                "trigger": "LEVEL_UP",
+                "v": "36"
+            }
+        ]
+    },
+    {
+        "base": 258,
+        "links": [
+            {
+                "from": 258,
+                "to": 259,
+                "trigger": "LEVEL_UP",
+                "v": "16"
+            },
+            {
+                "from": 259,
+                "to": 260,
+                "trigger": "LEVEL_UP",
+                "v": "36"
+            }
+        ]
+    },
+    {
+        "base": 261,
+        "links": [
+            {
+                "from": 261,
+                "to": 262,
+                "trigger": "LEVEL_UP",
+                "v": "18"
+            }
+        ]
+    },
+    {
+        "base": 263,
+        "links": [
+            {
+                "from": 263,
+                "to": 264,
+                "trigger": "LEVEL_UP",
+                "v": "20"
+            },
+            {
+                "from": 263,
+                "to": 264,
+                "trigger": "LEVEL_UP",
+                "v": "20"
+            },
+            {
+                "from": 264,
+                "to": 862,
+                "trigger": "LEVEL_UP",
+                "v": "35",
+                "time": "night"
+            }
+        ]
+    },
+    {
+        "base": 265,
+        "links": [
+            {
+                "from": 265,
+                "to": 266,
+                "trigger": "LEVEL_UP",
+                "v": "7"
+            },
+            {
+                "from": 265,
+                "to": 266,
+                "trigger": "LEVEL_UP",
+                "v": "7"
+            },
+            {
+                "from": 266,
+                "to": 267,
+                "trigger": "LEVEL_UP",
+                "v": "10"
+            },
+            {
+                "from": 265,
+                "to": 268,
+                "trigger": "LEVEL_UP",
+                "v": "7"
+            },
+            {
+                "from": 265,
+                "to": 268,
+                "trigger": "LEVEL_UP",
+                "v": "7"
+            },
+            {
+                "from": 268,
+                "to": 269,
+                "trigger": "LEVEL_UP",
+                "v": "10"
+            }
+        ]
+    },
+    {
+        "base": 270,
+        "links": [
+            {
+                "from": 270,
+                "to": 271,
+                "trigger": "LEVEL_UP",
+                "v": "14"
+            },
+            {
+                "from": 271,
+                "to": 272,
+                "trigger": "USE_ITEM",
+                "v": "water_stone",
+                "reqItem": 84
+            }
+        ]
+    },
+    {
+        "base": 273,
+        "links": [
+            {
+                "from": 273,
+                "to": 274,
+                "trigger": "LEVEL_UP",
+                "v": "14"
+            },
+            {
+                "from": 274,
+                "to": 275,
+                "trigger": "USE_ITEM",
+                "v": "leaf_stone",
+                "reqItem": 85
+            }
+        ]
+    },
+    {
+        "base": 276,
+        "links": [
+            {
+                "from": 276,
+                "to": 277,
+                "trigger": "LEVEL_UP",
+                "v": "22"
+            }
+        ]
+    },
+    {
+        "base": 278,
+        "links": [
+            {
+                "from": 278,
+                "to": 279,
+                "trigger": "LEVEL_UP",
+                "v": "25"
+            }
+        ]
+    },
+    {
+        "base": 280,
+        "links": [
+            {
+                "from": 280,
+                "to": 281,
+                "trigger": "LEVEL_UP",
+                "v": "20"
+            },
+            {
+                "from": 281,
+                "to": 282,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            },
+            {
+                "from": 281,
+                "to": 475,
+                "trigger": "USE_ITEM",
+                "v": "dawn_stone",
+                "reqItem": 109,
+                "reqGender": 2
+            }
+        ]
+    },
+    {
+        "base": 283,
+        "links": [
+            {
+                "from": 283,
+                "to": 284,
+                "trigger": "LEVEL_UP",
+                "v": "22"
+            }
+        ]
+    },
+    {
+        "base": 285,
+        "links": [
+            {
+                "from": 285,
+                "to": 286,
+                "trigger": "LEVEL_UP",
+                "v": "23"
+            }
+        ]
+    },
+    {
+        "base": 287,
+        "links": [
+            {
+                "from": 287,
+                "to": 288,
+                "trigger": "LEVEL_UP",
+                "v": "18"
+            },
+            {
+                "from": 288,
+                "to": 289,
+                "trigger": "LEVEL_UP",
+                "v": "36"
+            }
+        ]
+    },
+    {
+        "base": 290,
+        "links": [
+            {
+                "from": 290,
+                "to": 291,
+                "trigger": "LEVEL_UP",
+                "v": "20"
+            },
+            {
+                "from": 290,
+                "to": 292,
+                "trigger": "SHED"
+            }
+        ]
+    },
+    {
+        "base": 293,
+        "links": [
+            {
+                "from": 293,
+                "to": 294,
+                "trigger": "LEVEL_UP",
+                "v": "20"
+            },
+            {
+                "from": 294,
+                "to": 295,
+                "trigger": "LEVEL_UP",
+                "v": "40"
+            }
+        ]
+    },
+    {
+        "base": 296,
+        "links": [
+            {
+                "from": 296,
+                "to": 297,
+                "trigger": "LEVEL_UP",
+                "v": "24"
+            }
+        ]
+    },
+    {
+        "base": 299,
+        "links": [
+            {
+                "from": 299,
+                "to": 476,
+                "trigger": "LEVEL_UP",
+                "v": "mt-coronet",
+                "loc": "mt-coronet"
+            },
+            {
+                "from": 299,
+                "to": 476,
+                "trigger": "LEVEL_UP",
+                "v": "chargestone-cave",
+                "loc": "chargestone-cave"
+            },
+            {
+                "from": 299,
+                "to": 476,
+                "trigger": "LEVEL_UP",
+                "v": "kalos-route-13",
+                "loc": "kalos-route-13"
+            },
+            {
+                "from": 299,
+                "to": 476,
+                "trigger": "LEVEL_UP",
+                "v": "blush-mountain",
+                "loc": "blush-mountain"
+            },
+            {
+                "from": 299,
+                "to": 476,
+                "trigger": "LEVEL_UP",
+                "v": "vast-poni-canyon",
+                "loc": "vast-poni-canyon"
+            },
+            {
+                "from": 299,
+                "to": 476,
+                "trigger": "USE_ITEM",
+                "v": "thunder_stone",
+                "reqItem": 83
+            },
+            {
+                "from": 299,
+                "to": 476,
+                "trigger": "LEVEL_UP",
+                "v": "new-mauville",
+                "loc": "new-mauville"
+            },
+            {
+                "from": 299,
+                "to": 476,
+                "trigger": "LEVEL_UP",
+                "v": "mt-coronet",
+                "loc": "mt-coronet"
+            }
+        ]
+    },
+    {
+        "base": 300,
+        "links": [
+            {
+                "from": 300,
+                "to": 301,
+                "trigger": "USE_ITEM",
+                "v": "moon_stone",
+                "reqItem": 81
+            }
+        ]
+    },
+    {
+        "base": 302,
+        "links": []
+    },
+    {
+        "base": 303,
+        "links": []
+    },
+    {
+        "base": 304,
+        "links": [
+            {
+                "from": 304,
+                "to": 305,
+                "trigger": "LEVEL_UP",
+                "v": "32"
+            },
+            {
+                "from": 305,
+                "to": 306,
+                "trigger": "LEVEL_UP",
+                "v": "42"
+            }
+        ]
+    },
+    {
+        "base": 307,
+        "links": [
+            {
+                "from": 307,
+                "to": 308,
+                "trigger": "LEVEL_UP",
+                "v": "37"
+            }
+        ]
+    },
+    {
+        "base": 309,
+        "links": [
+            {
+                "from": 309,
+                "to": 310,
+                "trigger": "LEVEL_UP",
+                "v": "26"
+            }
+        ]
+    },
+    {
+        "base": 311,
+        "links": []
+    },
+    {
+        "base": 312,
+        "links": []
+    },
+    {
+        "base": 313,
+        "links": []
+    },
+    {
+        "base": 314,
+        "links": []
+    },
+    {
+        "base": 406,
+        "links": [
+            {
+                "from": 406,
+                "to": 315,
+                "trigger": "LEVEL_UP",
+                "v": "day",
+                "minH": 160,
+                "time": "day"
+            },
+            {
+                "from": 315,
+                "to": 407,
+                "trigger": "USE_ITEM",
+                "v": "shiny_stone",
+                "reqItem": 107
+            }
+        ]
+    },
+    {
+        "base": 316,
+        "links": [
+            {
+                "from": 316,
+                "to": 317,
+                "trigger": "LEVEL_UP",
+                "v": "26"
+            }
+        ]
+    },
+    {
+        "base": 318,
+        "links": [
+            {
+                "from": 318,
+                "to": 319,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            }
+        ]
+    },
+    {
+        "base": 320,
+        "links": [
+            {
+                "from": 320,
+                "to": 321,
+                "trigger": "LEVEL_UP",
+                "v": "40"
+            }
+        ]
+    },
+    {
+        "base": 322,
+        "links": [
+            {
+                "from": 322,
+                "to": 323,
+                "trigger": "LEVEL_UP",
+                "v": "33"
+            }
+        ]
+    },
+    {
+        "base": 324,
+        "links": []
+    },
+    {
+        "base": 325,
+        "links": [
+            {
+                "from": 325,
+                "to": 326,
+                "trigger": "LEVEL_UP",
+                "v": "32"
+            }
+        ]
+    },
+    {
+        "base": 327,
+        "links": []
+    },
+    {
+        "base": 328,
+        "links": [
+            {
+                "from": 328,
+                "to": 329,
+                "trigger": "LEVEL_UP",
+                "v": "35"
+            },
+            {
+                "from": 329,
+                "to": 330,
+                "trigger": "LEVEL_UP",
+                "v": "45"
+            }
+        ]
+    },
+    {
+        "base": 331,
+        "links": [
+            {
+                "from": 331,
+                "to": 332,
+                "trigger": "LEVEL_UP",
+                "v": "32"
+            }
+        ]
+    },
+    {
+        "base": 333,
+        "links": [
+            {
+                "from": 333,
+                "to": 334,
+                "trigger": "LEVEL_UP",
+                "v": "35"
+            }
+        ]
+    },
+    {
+        "base": 335,
+        "links": []
+    },
+    {
+        "base": 336,
+        "links": []
+    },
+    {
+        "base": 337,
+        "links": []
+    },
+    {
+        "base": 338,
+        "links": []
+    },
+    {
+        "base": 339,
+        "links": [
+            {
+                "from": 339,
+                "to": 340,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            }
+        ]
+    },
+    {
+        "base": 341,
+        "links": [
+            {
+                "from": 341,
+                "to": 342,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            }
+        ]
+    },
+    {
+        "base": 343,
+        "links": [
+            {
+                "from": 343,
+                "to": 344,
+                "trigger": "LEVEL_UP",
+                "v": "36"
+            }
+        ]
+    },
+    {
+        "base": 345,
+        "links": [
+            {
+                "from": 345,
+                "to": 346,
+                "trigger": "LEVEL_UP",
+                "v": "40"
+            }
+        ]
+    },
+    {
+        "base": 347,
+        "links": [
+            {
+                "from": 347,
+                "to": 348,
+                "trigger": "LEVEL_UP",
+                "v": "40"
+            }
+        ]
+    },
+    {
+        "base": 349,
+        "links": [
+            {
+                "from": 349,
+                "to": 350,
+                "trigger": "LEVEL_UP",
+                "minB": 170
+            },
+            {
+                "from": 349,
+                "to": 350,
+                "trigger": "TRADE",
+                "v": "prism_scale",
+                "reqItem": 580,
+                "held": 580
+            },
+            {
+                "from": 349,
+                "to": 350,
+                "trigger": "LEVEL_UP",
+                "minB": 170
+            },
+            {
+                "from": 349,
+                "to": 350,
+                "trigger": "LEVEL_UP",
+                "minB": 170
+            },
+            {
+                "from": 349,
+                "to": 350,
+                "trigger": "TRADE",
+                "v": "meteorite",
+                "reqItem": 537,
+                "held": 537
+            }
+        ]
+    },
+    {
+        "base": 351,
+        "links": []
+    },
+    {
+        "base": 352,
+        "links": []
+    },
+    {
+        "base": 353,
+        "links": [
+            {
+                "from": 353,
+                "to": 354,
+                "trigger": "LEVEL_UP",
+                "v": "37"
+            }
+        ]
+    },
+    {
+        "base": 355,
+        "links": [
+            {
+                "from": 355,
+                "to": 356,
+                "trigger": "LEVEL_UP",
+                "v": "37"
+            },
+            {
+                "from": 356,
+                "to": 477,
+                "trigger": "TRADE",
+                "v": "reaper_cloth",
+                "reqItem": 302,
+                "held": 302
+            },
+            {
+                "from": 356,
+                "to": 477,
+                "trigger": "USE_ITEM",
+                "v": "reaper_cloth",
+                "reqItem": 302
+            }
+        ]
+    },
+    {
+        "base": 357,
+        "links": []
+    },
+    {
+        "base": 433,
+        "links": [
+            {
+                "from": 433,
+                "to": 358,
+                "trigger": "LEVEL_UP",
+                "v": "night",
+                "minH": 220,
+                "time": "night"
+            }
+        ]
+    },
+    {
+        "base": 359,
+        "links": []
+    },
+    {
+        "base": 361,
+        "links": [
+            {
+                "from": 361,
+                "to": 362,
+                "trigger": "LEVEL_UP",
+                "v": "42"
+            },
+            {
+                "from": 361,
+                "to": 478,
+                "trigger": "USE_ITEM",
+                "v": "dawn_stone",
+                "reqItem": 109,
+                "reqGender": 1
+            }
+        ]
+    },
+    {
+        "base": 363,
+        "links": [
+            {
+                "from": 363,
+                "to": 364,
+                "trigger": "LEVEL_UP",
+                "v": "32"
+            },
+            {
+                "from": 364,
+                "to": 365,
+                "trigger": "LEVEL_UP",
+                "v": "44"
+            }
+        ]
+    },
+    {
+        "base": 366,
+        "links": [
+            {
+                "from": 366,
+                "to": 367,
+                "trigger": "TRADE",
+                "v": "deep_sea_tooth",
+                "reqItem": 203,
+                "held": 203
+            },
+            {
+                "from": 366,
+                "to": 368,
+                "trigger": "TRADE",
+                "v": "deep_sea_scale",
+                "reqItem": 204,
+                "held": 204
+            }
+        ]
+    },
+    {
+        "base": 369,
+        "links": []
+    },
+    {
+        "base": 370,
+        "links": []
+    },
+    {
+        "base": 371,
+        "links": [
+            {
+                "from": 371,
+                "to": 372,
+                "trigger": "LEVEL_UP",
+                "v": "30"
+            },
+            {
+                "from": 372,
+                "to": 373,
+                "trigger": "LEVEL_UP",
+                "v": "50"
+            }
+        ]
+    },
+    {
+        "base": 374,
+        "links": [
+            {
+                "from": 374,
+                "to": 375,
+                "trigger": "LEVEL_UP",
+                "v": "20"
+            },
+            {
+                "from": 375,
+                "to": 376,
+                "trigger": "LEVEL_UP",
+                "v": "45"
+            }
+        ]
+    },
+    {
+        "base": 377,
+        "links": []
+    },
+    {
+        "base": 378,
+        "links": []
+    },
+    {
+        "base": 379,
+        "links": []
+    },
+    {
+        "base": 380,
+        "links": []
+    },
+    {
+        "base": 381,
+        "links": []
+    },
+    {
+        "base": 382,
+        "links": []
+    },
+    {
+        "base": 383,
+        "links": []
+    },
+    {
+        "base": 384,
+        "links": []
+    },
+    {
+        "base": 385,
+        "links": []
+    },
+    {
+        "base": 386,
+        "links": []
+    }
+]

@@ -1,6 +1,7 @@
 package com.pokemontd.data.repository
 
 import android.content.Context
+import android.util.Log
 import com.pokemontd.data.pokemon.*
 import com.pokemontd.domain.game.MapData
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,53 @@ class GameDataRepository(private val context: Context) {
         coerceInputValues = true
     }
 
+    // Required data files - must exist for app to function
+    private val requiredDataFiles = listOf(
+        "data/pokemon_species.json",
+        "data/moves.json",
+        "data/abilities.json",
+        "data/type_chart.json",
+        "data/evolution_chains.json",
+        "data/learnsets.json",
+        "data/campaign_levels.json"
+    )
+
+    // Optional files
+    private val optionalDataFiles = listOf(
+        "sprites/manifest.json"
+    )
+
+    // ========================================================================
+    // INITIALIZATION CHECK
+    // ========================================================================
+
+    /**
+     * Checks if all required data files exist. Throws descriptive error if missing.
+     * Call this early (e.g., in Application.onCreate) to fail fast with clear message.
+     */
+    suspend fun validateAssetsOrThrow(): Unit = withContext(Dispatchers.IO) {
+        val missing = requiredDataFiles.filter { !assetExists(it) }
+        if (missing.isNotEmpty()) {
+            val msg = "Missing required data files in assets: ${missing.joinToString(", ")}. " +
+                "Run ':sync:run' to generate them from PokeAPI, or ensure they are bundled in the APK."
+            Log.e("GameDataRepository", msg)
+            throw IllegalStateException(msg)
+        }
+        // Warn about optional missing files
+        val optionalMissing = optionalDataFiles.filter { !assetExists(it) }
+        if (optionalMissing.isNotEmpty()) {
+            Log.w("GameDataRepository", "Optional data files missing (app will use defaults): ${optionalMissing.joinToString(", ")}")
+        }
+    }
+
+    private fun assetExists(filename: String): Boolean {
+        return try {
+            context.assets.open(filename).use { it.close(); true }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     // ========================================================================
     // POKEMON SPECIES
     // ========================================================================
@@ -37,7 +85,7 @@ class GameDataRepository(private val context: Context) {
     suspend fun getAllSpecies(): List<PokemonSpecies> {
         if (_speciesListCache != null) return _speciesListCache!!
         
-        val list = loadJsonArray(PokemonSpecies.serializer(), "data/pokemon_species.json")
+        val list = loadJsonArrayOrThrow(PokemonSpecies.serializer(), "data/pokemon_species.json")
         _speciesListCache = list
         _speciesCache = list.associateBy { it.id }
         return list
@@ -77,7 +125,7 @@ class GameDataRepository(private val context: Context) {
 
     suspend fun getAllMoves(): List<Move> {
         if (_movesCache != null) return _movesCache!!.values.toList()
-        val list = loadJsonArray(Move.serializer(), "data/moves.json")
+        val list = loadJsonArrayOrThrow(Move.serializer(), "data/moves.json")
         _movesCache = list.associateBy { it.id }
         return list
     }
@@ -106,7 +154,7 @@ class GameDataRepository(private val context: Context) {
 
     suspend fun getAllAbilities(): List<Ability> {
         if (_abilitiesCache != null) return _abilitiesCache!!.values.toList()
-        val list = loadJsonArray(Ability.serializer(), "data/abilities.json")
+        val list = loadJsonArrayOrThrow(Ability.serializer(), "data/abilities.json")
         _abilitiesCache = list.associateBy { it.id }
         return list
     }
@@ -127,7 +175,7 @@ class GameDataRepository(private val context: Context) {
     // ========================================================================
 
     suspend fun getTypeChart(): Map<String, Map<String, Double>> {
-        return loadJsonMapString("data/type_chart.json")
+        return loadJsonMapStringOrThrow("data/type_chart.json")
     }
 
     // ========================================================================
@@ -138,7 +186,7 @@ class GameDataRepository(private val context: Context) {
 
     suspend fun getAllEvolutionChains(): List<EvolutionChain> {
         if (_evolutionChainsCache != null) return _evolutionChainsCache!!.values.toList()
-        val list = loadJsonArray(EvolutionChain.serializer(), "data/evolution_chains.json")
+        val list = loadJsonArrayOrThrow(EvolutionChain.serializer(), "data/evolution_chains.json")
         _evolutionChainsCache = list.associateBy { it.base }
         return list
     }
@@ -166,7 +214,7 @@ class GameDataRepository(private val context: Context) {
 
     suspend fun getLearnset(speciesId: Int): Learnset? {
         if (_learnsetsCache != null) return _learnsetsCache!![speciesId]
-        val map = loadJsonMapLearnset("data/learnsets.json")
+        val map = loadJsonMapLearnsetOrThrow("data/learnsets.json")
         _learnsetsCache = map.mapKeys { it.key.toIntOrNull() ?: 0 }
         return _learnsetsCache!![speciesId]
     }
@@ -179,7 +227,7 @@ class GameDataRepository(private val context: Context) {
 
     suspend fun getCampaignLevels(): List<MapData> {
         if (_campaignLevelsCache != null) return _campaignLevelsCache!!
-        _campaignLevelsCache = loadJsonArray(MapData.serializer(), "data/campaign_levels.json")
+        _campaignLevelsCache = loadJsonArrayOrThrow(MapData.serializer(), "data/campaign_levels.json")
         return _campaignLevelsCache!!
     }
 
@@ -189,18 +237,23 @@ class GameDataRepository(private val context: Context) {
     }
 
     // ========================================================================
-    // SPRITE ATLAS MANIFEST
+    // SPRITE ATLAS MANIFEST (OPTIONAL)
     // ========================================================================
 
     suspend fun getSpriteAtlasManifest(): SpriteAtlasManifest {
-        return loadJson(SpriteAtlasManifest.serializer(), "sprites/manifest.json")
+        return try {
+            loadJsonOrDefault(SpriteAtlasManifest.serializer(), "sprites/manifest.json", SpriteAtlasManifest())
+        } catch (e: Exception) {
+            Log.w("GameDataRepository", "Sprite manifest not found, using empty default")
+            SpriteAtlasManifest()
+        }
     }
 
     // ========================================================================
-    // HELPERS
+    // HELPERS - THROW ON MISSING REQUIRED FILES
     // ========================================================================
 
-    private suspend inline fun <reified T> loadJsonArray(serializer: kotlinx.serialization.KSerializer<T>, filename: String): List<T> {
+    private suspend inline fun <reified T> loadJsonArrayOrThrow(serializer: kotlinx.serialization.KSerializer<T>, filename: String): List<T> {
         return withContext(Dispatchers.IO) {
             context.assets.open(filename).use { inputStream ->
                 val reader = InputStreamReader(inputStream)
@@ -212,18 +265,22 @@ class GameDataRepository(private val context: Context) {
         }
     }
 
-    private suspend inline fun <reified T> loadJson(serializer: kotlinx.serialization.KSerializer<T>, filename: String): T {
+    private suspend inline fun <reified T> loadJsonOrDefault(serializer: kotlinx.serialization.KSerializer<T>, filename: String, default: T): T {
         return withContext(Dispatchers.IO) {
-            context.assets.open(filename).use { inputStream ->
-                val reader = InputStreamReader(inputStream)
-                val text = reader.readText()
-                val element = json.parseToJsonElement(text)
-                json.decodeFromJsonElement(serializer, element)
+            try {
+                context.assets.open(filename).use { inputStream ->
+                    val reader = InputStreamReader(inputStream)
+                    val text = reader.readText()
+                    val element = json.parseToJsonElement(text)
+                    json.decodeFromJsonElement(serializer, element)
+                }
+            } catch (e: Exception) {
+                default
             }
         }
     }
 
-    private suspend fun loadJsonMapString(filename: String): Map<String, Map<String, Double>> {
+    private suspend fun loadJsonMapStringOrThrow(filename: String): Map<String, Map<String, Double>> {
         return withContext(Dispatchers.IO) {
             context.assets.open(filename).use { inputStream ->
                 val reader = InputStreamReader(inputStream)
@@ -238,19 +295,7 @@ class GameDataRepository(private val context: Context) {
         }
     }
 
-    private suspend fun <T> loadJsonMap(serializer: kotlinx.serialization.KSerializer<T>, filename: String): Map<String, T> {
-        return withContext(Dispatchers.IO) {
-            context.assets.open(filename).use { inputStream ->
-                val reader = InputStreamReader(inputStream)
-                val text = reader.readText()
-                val element = json.parseToJsonElement(text)
-                val obj = element.jsonObject!!
-                obj.mapValues { (_, element) -> json.decodeFromJsonElement(serializer, element) }
-            }
-        }
-    }
-
-    private suspend fun loadJsonMapLearnset(filename: String): Map<String, Learnset> {
+    private suspend fun loadJsonMapLearnsetOrThrow(filename: String): Map<String, Learnset> {
         return withContext(Dispatchers.IO) {
             context.assets.open(filename).use { inputStream ->
                 val reader = InputStreamReader(inputStream)
